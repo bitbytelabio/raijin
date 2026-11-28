@@ -33,3 +33,10 @@ Horizontal IDOR with canary confirmation:
   reported only when the answer is neither the reader's own view nor a not-found.
 - When the unmodified request does not give the reader its own object (`own_view: false`, a login or denial
   page included), only a canary can grade a transformed id above info.
+
+## Identities from browser profiles
+The credentials for `auth_levels` and `identities`, and each identity's `object_id` and `canary`, come
+easiest from one ShardBrowser profile per account, each on its own Burp proxy listener: sign in once per
+profile, read its session with `browser {"do":"export_cookies","id":"<id>"}`, and separate each account's
+traffic with `run {"do":"proxy_history","count":50,"host":"<host>","listener_port":8081}`. The full setup,
+the paired walk and the cleanup: `guide {"topic":"webapp-testing/references/identities.md"}`.

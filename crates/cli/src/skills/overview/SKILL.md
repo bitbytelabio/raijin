@@ -4,9 +4,11 @@ description: Use when starting any Burp task through raijin. The guide/run loop,
 ---
 # Raijin overview
 
-Raijin drives Burp Suite through two MCP tools, `guide` and `run`; the 43 Raijin tools and the CLI's own
-lifecycle and offline history tools all run through `run`. Read this first, then the playbook of the domain
-you work in (map below). Offline `.burp` review without Burp is `offline-history`.
+Raijin drives Burp Suite through three MCP tools, `guide`, `run` and `browser`; the 43 Raijin tools and the
+CLI's own lifecycle and offline history tools all run through `run`, and `browser` drives ShardBrowser profiles
+(one browser per identity, proxied through Burp). Read this first, then the playbook of the domain you work in
+(map below). Offline `.burp` review without Burp is `offline-history`; end-to-end web app testing is
+`webapp-testing`.
 
 ## Pick the call
 
@@ -19,6 +21,9 @@ you work in (map below). Offline `.burp` review without Burp is `offline-history
 | Start Burp for the default project | `run {"do":"burp_up"}` |
 | Run a grouped tool's action | `run {"do":"scope.check","url":"https://example.com"}` |
 | Pick a Burp when several run | `run {"do":"proxy_history","count":5,"project":"day1"}` |
+| Browser actions (ShardBrowser profiles, pages, human input) | `browser {"do":"actions"}` / `guide {"topic":"browser"}` |
+| Ask the user and wait (sign in, pick a hypothesis) | `run {"do":"ask_user","message":"<question>"}` |
+| A file as an argument (`"lines":true` gives an array of lines) | `run {"do":"api_import_openapi","spec_json":{"$file":"<path>"},"send_requests":false}` |
 
 Several calls in order: give `run` a `"batch"` list of steps, each one `{"do":"<tool>", ...}`, plus
 `"bail":true` to stop at the first failed step; a top-level `"project"` applies to every step without one.
@@ -40,7 +45,8 @@ description lists every action and its parameters (`*` = required). Copy paramet
    Raijin itself sent with `http_send_*` (which never reaches Proxy history).
 4. Understand a request: `run {"do":"analyze.request","request":"<raw>"}`,
    `run {"do":"analyze.insertion_points","request":"<raw>","host":"<host>","port":443}`, `run {"do":"analyze.response","response":"<raw>"}`.
-5. Test with `http_*` or a guided probe (`probe.*`). Use `turbo_run` only when you need volume or timing.
+5. Test with `http_*` or a guided probe (`probe.*`). Use `turbo_run` only when you need volume or timing. A
+   whole web app, hypothesis by hypothesis with browser profiles, is `webapp-testing`.
 6. Record: `run {"do":"findings.add","type":"<type>","url":"<url>"}`; review with `run {"do":"findings.list"}`.
 
 ## Pitfalls
@@ -50,7 +56,8 @@ description lists every action and its parameters (`*` = required). Copy paramet
   advisory only: flagged under `warn` and `enforce`, never refused. Batch tools check every item and report
   `skipped_out_of_scope` / `sent_out_of_scope`.
 - Nothing starts Burp on its own: a Burp tool with no Burp running fails with `no Burp running for this
-  target`. In remote mode Burp is managed elsewhere and only `burp_status` exists.
+  target`. In remote mode Burp is managed elsewhere and of the lifecycle tools only
+  `burp_status` and `ask_user` remain.
 - Routing: live captured traffic of a running Burp is `proxy` (`proxy_history`, `proxy_history_search`);
   yesterday's `.burp` files, read without Burp, are `history` (`history_list`, `history_search`, ...).
   Sending a request is `http` (`http_send_request`, `http_fuzz`, `http_race`, ...), not `proxy`. Testing one
@@ -71,6 +78,13 @@ description lists every action and its parameters (`*` = required). Copy paramet
   server changed in your call (a string read as a number, a name matched without case); use that form next time.
 - Several projects: each project is its own Burp with its own `.burp` file. With more than one running, pass
   `project`; with one running, or the default project running, leave it out.
+- Long calls: on a client with MCP Tasks, `scanner.start_crawl` / `scanner.start_audit` and
+  `turbo_run.start` / `turbo_run.start_async` return a task that ends when the scan or run ends; cancelling
+  the task stops it. The slow tools (`probe.injection`, `probe.cache`, `probe.idor`, `probe.access_control`,
+  `recon.content_discovery`, `recon.param_mine`, `http_fuzz`, `scanner.generate_report`, the browser's
+  `script`, `burp_up`) always return a task, and any other call still running after 5 s becomes one.
+  Without Tasks, every call answers inline: poll scans and runs as before (`scanner_task.status`,
+  `turbo_run.status`).
 - Large results come back as `{"saved_to":"...","bytes":N,"preview":"...","hint":"..."}`; the preview is the
   first 2 KiB. Parse the file with `jq` or a short Python script, or hand it to a subagent; never read it
   whole into context. Narrow the next call instead (filters, `limit`, `max_body`).
@@ -86,7 +100,8 @@ A result is confirmed by a minimal request you sent and its response, then recor
 Read one with `guide {"topic":"<playbook>"}`. Domain → playbook: `http`, `analysis` → `http-testing`;
 `proxy` → `proxy-traffic`; `recon`, `authz` → `recon-probes`; `scanner` → `scanner-audit`; `turbo` →
 `turbo-scripting`; `oob` → `collaborator-oob`; `findings` → `findings-reporting`; `history` →
-`offline-history`; `data` → `data-library`; `settings`, `lifecycle` → this playbook (`overview`).
+`offline-history`; `data` → `data-library`; `settings`, `lifecycle` → this playbook (`overview`); `browser`
+and end-to-end web app testing (map, hypotheses, baseline/control/variant, evidence) → `webapp-testing`.
 
 ## References
 - `guide {"topic":"overview/references/tool-map.md"}`: every published tool, its actions and what it does.

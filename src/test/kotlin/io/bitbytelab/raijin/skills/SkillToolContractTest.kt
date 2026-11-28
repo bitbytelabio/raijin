@@ -133,6 +133,7 @@ private val CLI_TOOLS =
         "burp_up",
         "burp_down",
         "burp_status",
+        "ask_user",
         "history_list",
         "history_show",
         "history_search",
@@ -228,9 +229,17 @@ private sealed interface DocValue {
     companion object {
         private val ANY = Regex("^<.*>$")
 
+        /**
+         * A file reference the gateway replaces with the file's text: `{"$file":...,"lines":...}`.
+         */
+        private val FILE_KEYS = setOf("\$file", "lines")
+
         fun of(value: JsonElement): DocValue {
             val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
-            return if (text != null && (text == "..." || ANY.matches(text))) Placeholder
+            val fileReference =
+                value is JsonObject && "\$file" in value && value.keys.all { it in FILE_KEYS }
+            return if (fileReference || (text != null && (text == "..." || ANY.matches(text))))
+                Placeholder
             else Literal(value)
         }
     }

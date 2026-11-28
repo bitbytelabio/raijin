@@ -6,7 +6,8 @@ description: Use when sending, chaining, pipelining, fuzzing or racing HTTP requ
 
 Build and send requests with the `http_*` tools, compare the answers with `analyze`, and keep sessions alive
 with traffic rules, token rules and login macros. Reading traffic Burp's Proxy captured is `proxy-traffic`;
-scripted high-volume runs are `turbo-scripting`; one vulnerability class end to end is `recon-probes`.
+scripted high-volume runs are `turbo-scripting`; one vulnerability class end to end is `recon-probes`; one
+hypothesis tested with a baseline, a control and one variant, within a whole web app test, is `webapp-testing`.
 
 ## Pick the call
 

@@ -285,6 +285,10 @@ const BUNDLED: &[(&str, &str)] = &[
     ),
     ("recon-probes", include_str!("skills/recon-probes/SKILL.md")),
     (
+        "webapp-testing",
+        include_str!("skills/webapp-testing/SKILL.md"),
+    ),
+    (
         "scanner-audit",
         include_str!("skills/scanner-audit/SKILL.md"),
     ),
@@ -363,6 +367,61 @@ const BUNDLED_FILES: &[(&str, &str, &str)] = &[
         "recon-probes",
         "references/jwt.md",
         include_str!("skills/recon-probes/references/jwt.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/mapping.md",
+        include_str!("skills/webapp-testing/references/mapping.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/identities.md",
+        include_str!("skills/webapp-testing/references/identities.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/signals.md",
+        include_str!("skills/webapp-testing/references/signals.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/evidence.md",
+        include_str!("skills/webapp-testing/references/evidence.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/object-boundary.md",
+        include_str!("skills/webapp-testing/references/object-boundary.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/access-bypass.md",
+        include_str!("skills/webapp-testing/references/access-bypass.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/session-binding.md",
+        include_str!("skills/webapp-testing/references/session-binding.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/injection.md",
+        include_str!("skills/webapp-testing/references/injection.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/client-context.md",
+        include_str!("skills/webapp-testing/references/client-context.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/route-parser.md",
+        include_str!("skills/webapp-testing/references/route-parser.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/file-handling.md",
+        include_str!("skills/webapp-testing/references/file-handling.md"),
     ),
     (
         "scanner-audit",

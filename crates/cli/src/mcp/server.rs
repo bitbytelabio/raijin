@@ -1,24 +1,29 @@
 //! `raijin mcp`: a stdio MCP server (rmcp; MCP 2026-07-28 and the legacy initialize era) with three tools, `guide`, `run` and `browser`, in front of Raijin's tool API, the Burp lifecycle and the offline history engine; playbooks as prompts, skills and `skill://` resources.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::{self, Future};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use rmcp::model::Skill as McpSkill;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
-    GetPromptResponse, GetPromptResult, GetSkillRequestParams, GetSkillResult, Implementation,
-    JsonObject, ListPromptsResult, ListResourcesResult, ListSkillsResult, ListToolsResult,
-    PaginatedRequestParams, Prompt, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
-    ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig,
-    SkillFrontmatter, SkillResource, SkillResources, Tool, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ContentBlock,
+    CreateTaskResult, ElicitRequest, ElicitRequestParams, ElicitResult, ElicitationAction,
+    ElicitationSchema, GetPromptRequestParams, GetPromptResponse, GetPromptResult,
+    GetSkillRequestParams, GetSkillResult, GetTaskParams, GetTaskResult, Implementation,
+    InputRequest, InputRequiredResult, InputResponses, JsonObject, ListPromptsResult,
+    ListResourcesResult, ListSkillsResult, ListToolsResult, PaginatedRequestParams, Prompt,
+    PromptMessage, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, Role, ServerCapabilities, ServerConfig, SkillFrontmatter, SkillResource,
+    SkillResources, Tool, ToolAnnotations, UpdateTaskParams,
 };
 use rmcp::service::{MaybeSendFuture, RequestContext};
-use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
+use rmcp::task_manager::{TaskContext, TaskExit, TaskManager, TaskOptions};
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceError, ServiceExt};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -27,7 +32,7 @@ use tokio::sync::OnceCell;
 use super::api::{ApiError, Endpoint, ToolApi};
 use super::args::{call_fits, is_empty_value, parse_args, schema_of};
 use super::error::{self, Code, ToolError, guide_call};
-use super::{spill, stdin};
+use super::{files, spill, stdin};
 use crate::burp::{instance, launch};
 use crate::catalog::{self, ActionSpec, Catalog, SKILL_FILE, ToolSpec};
 use crate::config::{Mode, Remote, Target, user_state_dir};
@@ -108,8 +113,8 @@ const HISTORY: &str = "history";
 const OTHER: &str = "other";
 
 const LIFECYCLE_DESCRIPTION: &str =
-    "Start, stop and inspect this target's CLI-managed Burp instances.";
-const LIFECYCLE_NOTES: &str = "Remote mode: only burp_status.";
+    "Start, stop and inspect this target's CLI-managed Burp instances; ask the user (ask_user).";
+const LIFECYCLE_NOTES: &str = "Remote mode: only burp_status and ask_user.";
 const HISTORY_DESCRIPTION: &str = "Offline review of this target's .burp projects plus the Raijin archive, \
 without starting Burp; reads all projects in parallel.";
 const HISTORY_NOTES: &str = "Live data of a running Burp is proxy.";
@@ -167,6 +172,26 @@ struct DownArgs {
 #[serde(deny_unknown_fields)]
 struct StatusArgs {}
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AskArgs {
+    /// What the user should do or answer; shown in the client.
+    message: String,
+    /// Let the user pick one of these (1-20 distinct, non-empty).
+    choices: Option<Vec<String>>,
+    /// Ask for a free-text answer instead of a confirmation.
+    text: Option<bool>,
+    /// Seconds to wait for the answer on clients that use a server request (default 600, 10-3600).
+    timeout_seconds: Option<u64>,
+}
+
+/// The most choices `ask_user` shows.
+const ASK_MAX_CHOICES: usize = 20;
+const ASK_DEFAULT_TIMEOUT: u64 = 600;
+const ASK_TIMEOUT_RANGE: std::ops::RangeInclusive<u64> = 10..=3600;
+/// The `inputRequests` key of the one question `ask_user` asks.
+const ASK_KEY: &str = "answer";
+
 const DEFAULT_WAIT: u64 = 60;
 const MAX_WAIT: u64 = 600;
 
@@ -219,6 +244,15 @@ const LOCAL_TOOLS: &[LocalTool] = &[
         description: "Every project of this target and its Burp state; in remote mode, whether the remote Raijin answers.",
         schema: schema_of::<StatusArgs>,
         example: r#"{"do":"burp_status"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "ask_user",
+        domain: LIFECYCLE,
+        description: "Ask the user through the MCP client (elicitation) and wait: a confirmation (default), one of choices, or free text (text:true). Use it to hand the browser to the user (sign in, MFA, CAPTCHA in the ShardBrowser window) or to let the user pick what to test next. Never ask for passwords, tokens or one-time codes. Runs alone, not in a batch; a client without elicitation gets not_supported: ask in chat instead.",
+        schema: schema_of::<AskArgs>,
+        example: r#"{"do":"ask_user","message":"Sign in as alice in the ShardBrowser window, then confirm."}"#,
         read_only: true,
         destructive: false,
     },
@@ -1885,7 +1919,19 @@ fn state_name(state: instance::State) -> &'static str {
     }
 }
 
-pub struct Gateway {
+/// The MCP server: a cheap clone over [`Core`], so a task can own it while it runs.
+#[derive(Clone)]
+pub struct Gateway(Arc<Core>);
+
+impl std::ops::Deref for Gateway {
+    type Target = Core;
+
+    fn deref(&self) -> &Core {
+        &self.0
+    }
+}
+
+pub struct Core {
     target: Option<Arc<Target>>,
     target_error: Option<String>,
     remote: Option<Remote>,
@@ -1905,6 +1951,8 @@ pub struct Gateway {
     data_cache: std::sync::Mutex<Option<DataCache>>,
     /// The `browser` tool: `ShardBrowser` profiles and their page sessions.
     browser: crate::browser::Hub,
+    /// MCP tasks: calls that outlive their request ([`run_or_task`], [`Core::follow`]).
+    tasks: TaskManager,
 }
 
 /// Parsed upstream data and the [`store::stamp`] it was read at.
@@ -1950,7 +1998,7 @@ pub async fn serve(surface: Surface, remote_flag: Option<String>) -> Result<()> 
         .map_or(crate::config::Mcp::default().inline_limit_kb, |t| {
             t.config.mcp.inline_limit_kb
         });
-    let gateway = Gateway {
+    let gateway = Gateway(Arc::new(Core {
         target,
         target_error,
         remote,
@@ -1964,13 +2012,14 @@ pub async fn serve(surface: Surface, remote_flag: Option<String>) -> Result<()> 
         data_checked: tokio::sync::Mutex::new(false),
         data_cache: std::sync::Mutex::default(),
         browser,
-    };
+        tasks: TaskManager::new(),
+    }));
     let service = Box::pin(gateway.serve((stdin::repaired_stdin(), tokio::io::stdout()))).await?;
     service.waiting().await?;
     Ok(())
 }
 
-impl Gateway {
+impl Core {
     fn target(&self) -> Result<&Arc<Target>, String> {
         self.target.as_ref().ok_or_else(|| {
             self.target_error
@@ -2039,7 +2088,10 @@ impl Gateway {
     fn lifecycle_tools(&self) -> Vec<&'static LocalTool> {
         LOCAL_TOOLS
             .iter()
-            .filter(|t| t.domain == LIFECYCLE && (self.remote.is_none() || t.name == "burp_status"))
+            .filter(|t| {
+                t.domain == LIFECYCLE
+                    && (self.remote.is_none() || matches!(t.name, "burp_status" | "ask_user"))
+            })
             .collect()
     }
 
@@ -2461,10 +2513,51 @@ fn batch_result(
     }
 }
 
-impl Gateway {
+impl Core {
+    /// Runs the tool `name` as `tools/call` names it: a gateway tool, a Raijin tool called
+    /// directly, or (full surface) any catalog tool.
+    async fn dispatch(&self, name: &str, arguments: Option<JsonObject>) -> CallToolResult {
+        match name {
+            "guide" => self.guide_tool(arguments).await,
+            "run" => self.run(arguments).await,
+            "browser" => self.browser_tool(arguments).await,
+            // A Raijin tool called directly: run it as run would.
+            _ if self.runnable(name).await => {
+                let notes = if self.surface == Surface::Full {
+                    Vec::new()
+                } else {
+                    vec![format!(
+                        "ran '{name}' through run; call run {{\"do\":\"{name}\", ...}}"
+                    )]
+                };
+                self.run_one(Call {
+                    tool: name.to_owned(),
+                    arguments,
+                    project: None,
+                    notes,
+                    dropped: Vec::new(),
+                })
+                .await
+            }
+            _ if self.surface == Surface::Full => {
+                let result = self.forward(name, arguments, None).await;
+                self.spill(result, name)
+            }
+            _ => ToolError::new(
+                Code::UnknownTool,
+                format!("unknown tool \"{name}\": {UNKNOWN_SURFACE_TOOL}"),
+            )
+            .example(run_example())
+            .into_result(),
+        }
+    }
+
     /// Runs one call ([`Self::run_resolved`]) and adds what reading it changed to the result's notes.
     async fn run_raw(&self, mut call: Call) -> (String, CallToolResult) {
-        let notes = std::mem::take(&mut call.notes);
+        let mut notes = std::mem::take(&mut call.notes);
+        if let Err(e) = files::inline_files(&mut call.arguments, &mut notes) {
+            return (call.tool, error::with_notes(e.into_result(), &notes));
+        }
         let (tool, result) = self.run_resolved(call).await;
         (tool, error::with_notes(result, &notes))
     }
@@ -3109,8 +3202,16 @@ impl Gateway {
         local: &LocalTool,
         arguments: Option<JsonObject>,
     ) -> Result<(Value, Vec<String>), ToolError> {
-        let err = |e: anyhow::Error| ToolError::new(Code::ToolFailed, format!("{e:#}"));
         let tool = local.name;
+        // `call_tool` answers a lone ask_user itself; only batch steps get here.
+        if tool == "ask_user" {
+            return Err(ToolError::new(
+                Code::InvalidArguments,
+                "ask_user runs alone: send run {\"do\":\"ask_user\",...} by itself, not in a batch",
+            )
+            .example(json!({"do": "ask_user", "message": "<question>"})));
+        }
+        let err = |e: anyhow::Error| ToolError::new(Code::ToolFailed, format!("{e:#}"));
         if let Some(remote) = &self.remote {
             if tool != "burp_status" {
                 return Err(ToolError::new(
@@ -3961,6 +4062,512 @@ fn skill_file(uri: &str) -> Option<&'static str> {
         .file(path)
 }
 
+/// The arguments of an `ask_user` call without `do` and `project`, when `name` with `arguments`
+/// is one: `ask_user` called directly, or a lone `run {"do":"ask_user",...}`.
+fn ask_user_call(name: &str, arguments: Option<&JsonObject>) -> Option<JsonObject> {
+    let asks = match name {
+        "ask_user" => true,
+        "run" => arguments.is_some_and(|a| {
+            !a.contains_key("batch")
+                && !a.contains_key("steps")
+                && a.get("do")
+                    .and_then(Value::as_str)
+                    .is_some_and(|d| error::norm(d) == "ask_user")
+        }),
+        _ => false,
+    };
+    asks.then(|| {
+        let mut args = arguments.cloned().unwrap_or_default();
+        args.remove("do");
+        args.remove("project");
+        args
+    })
+}
+
+/// The checked arguments of `ask_user`: the form to show and the seconds to wait for it.
+fn ask_params(
+    args: &AskArgs,
+    notes: &mut Vec<String>,
+) -> Result<(ElicitRequestParams, u64), ToolError> {
+    if let Some(choices) = &args.choices {
+        if args.text == Some(true) {
+            return Err(ToolError::new(
+                Code::InvalidArguments,
+                "give choices or text, not both",
+            ));
+        }
+        let distinct: BTreeSet<&str> = choices.iter().map(String::as_str).collect();
+        if choices.is_empty()
+            || choices.len() > ASK_MAX_CHOICES
+            || choices.iter().any(|c| c.trim().is_empty())
+            || distinct.len() != choices.len()
+        {
+            return Err(ToolError::new(
+                Code::InvalidArguments,
+                format!("choices takes 1-{ASK_MAX_CHOICES} distinct, non-empty strings"),
+            )
+            .param("choices"));
+        }
+    }
+    let wanted = args.timeout_seconds.unwrap_or(ASK_DEFAULT_TIMEOUT);
+    let timeout = wanted.clamp(*ASK_TIMEOUT_RANGE.start(), *ASK_TIMEOUT_RANGE.end());
+    if timeout != wanted {
+        notes.push(format!("timeout_seconds_clamped_to {timeout}"));
+    }
+    let requested_schema: ElicitationSchema = serde_json::from_value(ask_schema(args))
+        .map_err(|e| ToolError::new(Code::Internal, format!("ask_user form: {e}")))?;
+    let params = ElicitRequestParams::FormElicitationParams {
+        meta: None,
+        message: args.message.clone(),
+        requested_schema,
+    };
+    Ok((params, timeout))
+}
+
+/// The form `ask_user` shows: one required property, `answer`.
+fn ask_schema(args: &AskArgs) -> Value {
+    let answer = match (&args.choices, args.text) {
+        (Some(choices), _) => json!({"type": "string", "title": "Answer", "enum": choices}),
+        (None, Some(true)) => json!({"type": "string", "title": "Answer"}),
+        (None, _) => json!({"type": "boolean", "title": "Done", "default": true}),
+    };
+    json!({"type": "object", "properties": {ASK_KEY: answer}, "required": [ASK_KEY]})
+}
+
+/// What `ask_user` returns for the user's reply.
+fn ask_answer(result: &ElicitResult) -> Value {
+    match result.action {
+        ElicitationAction::Accept => json!({
+            "action": "accept",
+            "answer": result.content.as_ref().and_then(|c| c.get(ASK_KEY)).cloned().unwrap_or(Value::Null),
+        }),
+        ElicitationAction::Decline => json!({"action": "decline"}),
+        _ => json!({"action": "cancel"}),
+    }
+}
+
+/// Whether the client can show an `ask_user` form: it declares form elicitation, or elicitation
+/// without modes (clients older than modes send `{}`).
+fn client_elicits(context: &RequestContext<RoleServer>) -> bool {
+    context
+        .client_capabilities()
+        .and_then(|c| c.elicitation)
+        .is_some_and(|e| e.form.is_some() || e.url.is_none())
+}
+
+/// How long a call may run before it becomes a task, for clients that declare tasks.
+const TASK_INLINE_WAIT: Duration = Duration::from_secs(5);
+/// Started Burp Scanner tasks: Raijin follows them to their end.
+const FOLLOW_SCAN: &[&str] = &["scanner_start_crawl", "scanner_start_audit"];
+/// Started Turbo runs: Raijin follows them to their end.
+const FOLLOW_TURBO: &[&str] = &["turbo_run_start", "turbo_run_start_async"];
+/// Calls that always run as a task (minutes, not seconds).
+const ALWAYS_TASK: &[&str] = &[
+    "probe_injection",
+    "probe_cache",
+    "probe_idor",
+    "probe_access_control",
+    "recon_content_discovery",
+    "recon_param_mine",
+    "http_fuzz",
+    "scanner_generate_report",
+    "browser_script",
+    "burp_up",
+];
+const SCAN_POLL: Duration = Duration::from_secs(10);
+/// Polls without progress after which a scan counts as settled (2 minutes).
+const SCAN_IDLE_POLLS: u32 = 12;
+/// Task lifetime of a promoted call, and of a followed scan or run.
+const TASK_TTL_MS: u64 = 7_200_000;
+const FOLLOW_TTL_MS: u64 = 21_600_000;
+
+/// How a `tools/call` runs for a client that declares tasks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TaskPlan {
+    /// Answered in the request.
+    Inline,
+    /// Answered in the request unless it runs past [`TASK_INLINE_WAIT`].
+    Promote,
+    /// Always a task.
+    Always,
+    /// A task that lasts until the started scan or run ends.
+    Follow(Follow),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Follow {
+    Scan,
+    Turbo,
+}
+
+/// The [`TaskPlan`] of tool `name` called with `args`.
+fn task_plan(name: &str, args: Option<&JsonObject>) -> TaskPlan {
+    let browser = match name {
+        "guide" => return TaskPlan::Inline,
+        "run" => false,
+        "browser" => true,
+        _ => return TaskPlan::Promote,
+    };
+    let Some(args) = args.filter(|a| !a.contains_key("batch") && !a.contains_key("steps")) else {
+        return TaskPlan::Promote;
+    };
+    let Some(tool) = args.get("do").and_then(Value::as_str) else {
+        return TaskPlan::Promote;
+    };
+    let mut key = error::norm(tool);
+    if browser && !key.starts_with("browser_") {
+        key = format!("browser_{key}");
+    }
+    if let Some(action) = args.get("action").and_then(Value::as_str) {
+        key = format!("{key}_{}", error::norm(action));
+    }
+    let key = key.as_str();
+    if FOLLOW_SCAN.contains(&key) {
+        TaskPlan::Follow(Follow::Scan)
+    } else if FOLLOW_TURBO.contains(&key) {
+        TaskPlan::Follow(Follow::Turbo)
+    } else if ALWAYS_TASK.contains(&key) {
+        TaskPlan::Always
+    } else {
+        TaskPlan::Promote
+    }
+}
+
+fn task_options(ttl_ms: u64, poll_ms: u64, label: String) -> TaskOptions {
+    TaskOptions::new()
+        .with_ttl_ms(ttl_ms)
+        .with_poll_interval_ms(poll_ms)
+        .with_status_message(label)
+}
+
+type ToolFuture = Pin<Box<dyn Future<Output = CallToolResult> + Send>>;
+
+/// Runs `work`; when it is still running after `wait`, hands it to a task of `tasks` and returns
+/// the task. Cancelling the task aborts the work.
+async fn run_or_task(
+    tasks: &TaskManager,
+    wait: Duration,
+    options: TaskOptions,
+    work: ToolFuture,
+) -> CallToolResponse {
+    let mut work = AbortOnDrop(tokio::spawn(work));
+    if let Ok(joined) = tokio::time::timeout(wait, &mut work.0).await {
+        return CallToolResponse::Complete(
+            joined.unwrap_or_else(|e| ToolError::new(Code::Internal, e.to_string()).into_result()),
+        );
+    }
+    // The task owns `work`: a cancel, or the TTL expiry that drops the task, stops it.
+    let task = tasks.spawn(options, move |ctx| {
+        Box::pin(async move {
+            tokio::select! {
+                joined = &mut work.0 => joined
+                    .map_err(|e| TaskExit::Error(ErrorData::internal_error(e.to_string(), None))),
+                () = ctx.cancelled() => Err(TaskExit::Cancelled),
+            }
+        })
+    });
+    CallToolResponse::Task(CreateTaskResult::new(task))
+}
+
+/// A spawned tokio task that is aborted when this handle is dropped.
+struct AbortOnDrop<T>(tokio::task::JoinHandle<T>);
+
+impl<T> Drop for AbortOnDrop<T> {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Progress of a scan between polls, for [`scan_settled`].
+#[derive(Debug, Default)]
+struct ScanTracker {
+    last: Option<[Option<i64>; 4]>,
+    idle: u32,
+}
+
+/// Why a polled scan counts as ended: `"status"` when Burp's status says so, `"idle"` after
+/// [`SCAN_IDLE_POLLS`] polls without any change in its counters.
+fn scan_settled(status: &Value, tracker: &mut ScanTracker) -> Option<&'static str> {
+    let text = status
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_lowercase();
+    // Burp's status wording is not documented; the idle rule ends a scan whose words differ.
+    if ["finished", "complete", "cancelled", "failed"]
+        .iter()
+        .any(|w| text.contains(w))
+    {
+        return Some("status");
+    }
+    let print = [
+        "request_count",
+        "issue_count",
+        "error_count",
+        "sitemap_new_entries",
+    ]
+    .map(|k| status.get(k).and_then(Value::as_i64));
+    if tracker.last == Some(print) {
+        tracker.idle += 1;
+    } else {
+        tracker.last = Some(print);
+        tracker.idle = 0;
+    }
+    (tracker.idle >= SCAN_IDLE_POLLS).then_some("idle")
+}
+
+/// Whether a polled Turbo run has ended.
+fn turbo_settled(status: &Value) -> bool {
+    status.get("status").and_then(Value::as_str) != Some("running")
+}
+
+/// A count of `value` for a status message: the number, or `?`.
+fn count_of(value: &Value, key: &str) -> String {
+    value
+        .get(key)
+        .and_then(Value::as_i64)
+        .map_or_else(|| "?".to_owned(), |n| n.to_string())
+}
+
+impl Core {
+    /// `ask_user`: one question through the client's elicitation, answered in this call (legacy
+    /// era: a server request; 2026-07-28: `input_required`, then the retry's `inputResponses`).
+    async fn ask_user(
+        &self,
+        raw: JsonObject,
+        responses: Option<InputResponses>,
+        context: &RequestContext<RoleServer>,
+        mut notes: Vec<String>,
+    ) -> CallToolResponse {
+        let done = |result: CallToolResult, notes: &[String]| {
+            CallToolResponse::Complete(error::with_notes(result, notes))
+        };
+        let local = local_tool("ask_user").expect("ask_user is a local tool");
+        let args = match local_args::<AskArgs>(local, Some(raw)) {
+            Ok((args, read)) => {
+                notes.extend(read);
+                args
+            }
+            Err(e) => return done(e.into_result(), &notes),
+        };
+        let (params, timeout) = match ask_params(&args, &mut notes) {
+            Ok(p) => p,
+            Err(e) => return done(e.into_result(), &notes),
+        };
+        if !client_elicits(context) {
+            return done(
+                ToolError::new(
+                    Code::NotSupported,
+                    "this MCP client cannot show questions (no elicitation capability); ask the user in chat, then continue.",
+                )
+                .into_result(),
+                &notes,
+            );
+        }
+        let stateless = context
+            .protocol_version()
+            .is_some_and(|v| !v.has_initialize());
+        let reply = if stateless {
+            let Some(answer) = responses.and_then(|mut r| r.remove(ASK_KEY)) else {
+                let request = InputRequest::Elicitation(ElicitRequest::new(params));
+                return CallToolResponse::InputRequired(InputRequiredResult::from_input_requests(
+                    BTreeMap::from([(ASK_KEY.to_owned(), request)]),
+                ));
+            };
+            match serde_json::from_value::<ElicitResult>(answer) {
+                Ok(reply) => reply,
+                Err(_) => {
+                    return done(
+                        ToolError::new(
+                            Code::InvalidArguments,
+                            "inputResponses.answer is not an elicitation result",
+                        )
+                        .into_result(),
+                        &notes,
+                    );
+                }
+            }
+        } else {
+            match context
+                .peer
+                .create_elicitation_with_timeout(params, Some(Duration::from_secs(timeout)))
+                .await
+            {
+                Ok(reply) => reply,
+                Err(ServiceError::Timeout { .. }) => {
+                    return done(text(&json!({"action": "timeout"})), &notes);
+                }
+                Err(e) => {
+                    return done(
+                        ToolError::new(Code::ToolFailed, format!("elicitation failed: {e}"))
+                            .into_result(),
+                        &notes,
+                    );
+                }
+            }
+        };
+        done(text(&ask_answer(&reply)), &notes)
+    }
+
+    /// One internal `run` call and its result as JSON; `None` when it is an error.
+    async fn run_value(&self, call: JsonObject) -> Option<Value> {
+        let result = self.run(Some(call)).await;
+        (result.is_error != Some(true)).then(|| result_value(&result))
+    }
+
+    /// A started scan or Turbo run, followed to its end: starts it as `name` with `arguments`,
+    /// then polls it until it settles. Cancelling the task stops the scan or run.
+    async fn follow(
+        &self,
+        kind: Follow,
+        name: String,
+        arguments: Option<JsonObject>,
+        notes: Vec<String>,
+        ctx: TaskContext,
+    ) -> Result<CallToolResult, TaskExit> {
+        let project = arguments
+            .as_ref()
+            .and_then(|a| a.get("project"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let start = self.dispatch(&name, arguments).await;
+        let started = result_value(&start);
+        let id_key = match kind {
+            Follow::Scan => "task_id",
+            Follow::Turbo => "run_id",
+        };
+        let Some(id) = (start.is_error != Some(true))
+            .then(|| started.get(id_key).and_then(Value::as_str))
+            .flatten()
+            .map(str::to_owned)
+        else {
+            return Ok(error::with_notes(start, &notes));
+        };
+        let followed = Followed {
+            id,
+            id_key,
+            project,
+        };
+        let result = match kind {
+            Follow::Scan => self.follow_scan(&followed, started, &ctx).await?,
+            Follow::Turbo => {
+                if !matches!(
+                    started.get("status").and_then(Value::as_str),
+                    Some("running" | "started")
+                ) {
+                    return Ok(error::with_notes(start, &notes));
+                }
+                self.follow_turbo(&followed, &ctx).await?
+            }
+        };
+        let tool = match kind {
+            Follow::Scan => "scanner",
+            Follow::Turbo => "turbo_run",
+        };
+        Ok(self.spill(error::with_notes(result, &notes), tool))
+    }
+
+    /// Polls a started scan until [`scan_settled`]; its summary, with the issues of an audit.
+    async fn follow_scan(
+        &self,
+        followed: &Followed,
+        started: Value,
+        ctx: &TaskContext,
+    ) -> Result<CallToolResult, TaskExit> {
+        let id = &followed.id;
+        let mut tracker = ScanTracker::default();
+        let (ended_by, status) = loop {
+            tokio::select! {
+                () = tokio::time::sleep(SCAN_POLL) => {}
+                () = ctx.cancelled() => {
+                    self.run_value(followed.call("scanner_task.delete")).await;
+                    return Err(TaskExit::Cancelled);
+                }
+            }
+            let Some(status) = self.run_value(followed.call("scanner_task.status")).await else {
+                break ("status_error", Value::Null);
+            };
+            ctx.set_status_message(format!(
+                "scanner task {id}: {} ({} requests, {} issues)",
+                status.get("status").and_then(Value::as_str).unwrap_or("?"),
+                count_of(&status, "request_count"),
+                count_of(&status, "issue_count"),
+            ));
+            if let Some(why) = scan_settled(&status, &mut tracker) {
+                break (why, status);
+            }
+        };
+        let kind = started
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let mut summary = json!({
+            "task_id": id,
+            "type": kind,
+            "ended_by": ended_by,
+            "status": status,
+            "start": started,
+        });
+        if kind == "audit" {
+            summary["issues"] = self
+                .run_value(followed.call("scanner_task.issues"))
+                .await
+                .unwrap_or(Value::Null);
+        }
+        Ok(text(&summary))
+    }
+
+    /// Long-polls a started Turbo run until it stops running; its last status.
+    async fn follow_turbo(
+        &self,
+        followed: &Followed,
+        ctx: &TaskContext,
+    ) -> Result<CallToolResult, TaskExit> {
+        let id = &followed.id;
+        let mut poll = followed.call("turbo_run.status");
+        poll.insert("wait".to_owned(), Value::Bool(true));
+        loop {
+            let result = tokio::select! {
+                result = self.run(Some(poll.clone())) => result,
+                () = ctx.cancelled() => {
+                    self.run_value(followed.call("turbo_run.stop")).await;
+                    return Err(TaskExit::Cancelled);
+                }
+            };
+            let status = result_value(&result);
+            ctx.set_status_message(format!(
+                "turbo run {id}: {} results, {} fails",
+                count_of(&status, "result_count"),
+                count_of(&status, "fails"),
+            ));
+            if result.is_error == Some(true) || turbo_settled(&status) {
+                return Ok(result);
+            }
+        }
+    }
+}
+
+/// A scan or Turbo run [`Core::follow`] polls: its id, under `id_key`, in `project`.
+struct Followed {
+    id: String,
+    id_key: &'static str,
+    project: Option<String>,
+}
+
+impl Followed {
+    /// The internal `run` call of `action` on this scan or run.
+    fn call(&self, action: &str) -> JsonObject {
+        let mut call = JsonObject::new();
+        call.insert("do".to_owned(), json!(action));
+        call.insert(self.id_key.to_owned(), json!(self.id));
+        if let Some(p) = &self.project {
+            call.insert("project".to_owned(), json!(p));
+        }
+        call
+    }
+}
+
 impl ServerHandler for Gateway {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(
@@ -3969,6 +4576,7 @@ impl ServerHandler for Gateway {
                 .enable_prompts()
                 .enable_resources()
                 .enable_skills()
+                .enable_tasks()
                 .build(),
         )
         .with_server_info(Implementation::new("raijin", jar::VERSION))
@@ -3980,7 +4588,7 @@ impl ServerHandler for Gateway {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let mut tools = Self::gateway_tools();
+        let mut tools = Core::gateway_tools();
         if self.surface == Surface::Full
             && let Ok(assets) = self.assets().await
         {
@@ -4041,42 +4649,86 @@ impl ServerHandler for Gateway {
                 raw_name
             };
         let arguments = request.arguments;
-        let result = match name.as_str() {
-            "guide" => self.guide_tool(arguments).await,
-            "run" => self.run(arguments).await,
-            "browser" => self.browser_tool(arguments).await,
-            // A Raijin tool called directly: run it as run would.
-            _ if self.runnable(&name).await => {
-                let notes = if self.surface == Surface::Full {
-                    Vec::new()
-                } else {
-                    vec![format!(
-                        "ran '{name}' through run; call run {{\"do\":\"{name}\", ...}}"
-                    )]
-                };
-                self.run_one(Call {
-                    tool: name,
-                    arguments,
-                    project: None,
-                    notes,
-                    dropped: Vec::new(),
-                })
-                .await
-            }
-            _ if self.surface == Surface::Full => {
-                let result = self.forward(&name, arguments, None).await;
-                self.spill(result, &name)
-            }
-            _ => ToolError::new(
-                Code::UnknownTool,
-                format!("unknown tool \"{name}\": {UNKNOWN_SURFACE_TOOL}"),
-            )
-            .example(run_example())
-            .into_result(),
+        if let Some(args) = ask_user_call(&name, arguments.as_ref()) {
+            return Ok(self
+                .ask_user(args, request.input_responses, &context, notes)
+                .await);
+        }
+        let tasks = context
+            .client_capabilities()
+            .is_some_and(|c| c.supports_tasks());
+        let plan = if tasks {
+            task_plan(&name, arguments.as_ref())
+        } else {
+            TaskPlan::Inline
         };
-        Ok(CallToolResponse::Complete(error::with_notes(
-            result, &notes,
-        )))
+        if plan == TaskPlan::Inline {
+            return Ok(CallToolResponse::Complete(error::with_notes(
+                self.dispatch(&name, arguments).await,
+                &notes,
+            )));
+        }
+        let label = format!(
+            "running {}",
+            arguments
+                .as_ref()
+                .and_then(|a| a.get("do"))
+                .and_then(Value::as_str)
+                .unwrap_or(&name)
+        );
+        let this = self.clone();
+        if let TaskPlan::Follow(kind) = plan {
+            let task = self
+                .tasks
+                .spawn(task_options(FOLLOW_TTL_MS, 10_000, label), move |ctx| {
+                    Box::pin(async move { this.follow(kind, name, arguments, notes, ctx).await })
+                });
+            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
+        let wait = if plan == TaskPlan::Always {
+            Duration::ZERO
+        } else {
+            TASK_INLINE_WAIT
+        };
+        let work = async move { error::with_notes(this.dispatch(&name, arguments).await, &notes) };
+        Ok(run_or_task(
+            &self.tasks,
+            wait,
+            task_options(TASK_TTL_MS, 2_000, label),
+            Box::pin(work),
+        )
+        .await)
+    }
+
+    fn get_task(
+        &self,
+        request: GetTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<GetTaskResult, ErrorData>> + MaybeSendFuture + '_ {
+        future::ready(
+            self.tasks
+                .get_task(&request.task_id)
+                .map(GetTaskResult::new),
+        )
+    }
+
+    fn update_task(
+        &self,
+        request: UpdateTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<(), ErrorData>> + MaybeSendFuture + '_ {
+        future::ready(
+            self.tasks
+                .update_task(&request.task_id, request.input_responses),
+        )
+    }
+
+    fn cancel_task(
+        &self,
+        request: CancelTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<(), ErrorData>> + MaybeSendFuture + '_ {
+        future::ready(self.tasks.cancel_task(&request.task_id))
     }
 
     fn list_prompts(
@@ -4318,6 +4970,7 @@ mod tests {
             "burp_up" => local_args::<UpArgs>(local, arguments).map(drop),
             "burp_down" => local_args::<DownArgs>(local, arguments).map(drop),
             "burp_status" => local_args::<StatusArgs>(local, arguments).map(drop),
+            "ask_user" => local_args::<AskArgs>(local, arguments).map(drop),
             "history_list" => local_args::<history::list::ListParams>(local, arguments).map(drop),
             "history_show" => local_args::<history::show::ShowParams>(local, arguments).map(drop),
             "history_search" => {
@@ -4453,6 +5106,23 @@ mod tests {
             for (path, body) in &skill.files {
                 for found in code.captures_iter(body) {
                     let inline = found[1].trim();
+                    if let Some(rest) = inline.strip_prefix("browser {") {
+                        let where_ = format!("{}/{path}: `{inline}`", skill.name);
+                        let call: JsonObject = serde_json::from_str(&format!("{{{rest}"))
+                            .unwrap_or_else(|e| panic!("{where_}: not a JSON object: {e}"));
+                        if call.contains_key("batch") {
+                            continue;
+                        }
+                        let action = call
+                            .get("do")
+                            .and_then(Value::as_str)
+                            .unwrap_or_else(|| panic!("{where_}: no string \"do\""));
+                        let action = action.strip_prefix("browser.").unwrap_or(action);
+                        crate::browser::call_fits(action, &call)
+                            .unwrap_or_else(|e| panic!("{where_}: {}", e.error));
+                        checked += 1;
+                        continue;
+                    }
                     let Some(rest) = inline.strip_prefix("run ").filter(|r| r.starts_with('{'))
                     else {
                         continue;
@@ -4519,11 +5189,11 @@ mod weak_model {
     }
 
     /// A gateway on a target in `dir` with one project, `main`.
-    fn gateway(dir: &Path) -> Gateway {
+    fn gateway(dir: &Path) -> Core {
         let target = Target::discover_or_init(dir).expect("target");
         std::fs::create_dir_all(target.projects_dir()).expect("projects dir");
         std::fs::write(target.project_file("main"), b"").expect("main.burp");
-        Gateway {
+        Core {
             target: Some(Arc::new(target)),
             target_error: None,
             remote: None,
@@ -4537,6 +5207,7 @@ mod weak_model {
             data_checked: tokio::sync::Mutex::new(false),
             data_cache: std::sync::Mutex::default(),
             browser: crate::browser::Hub::new(&crate::config::Browser::default()),
+            tasks: TaskManager::new(),
         }
     }
 
@@ -5183,7 +5854,7 @@ mod see_notes {
         let dir = tempfile::tempdir().expect("temp dir");
         let target = Target::discover_or_init(dir.path()).expect("target");
         std::fs::create_dir_all(target.projects_dir()).expect("projects dir");
-        let gateway = Gateway {
+        let gateway = Core {
             target: Some(Arc::new(target)),
             target_error: None,
             remote: None,
@@ -5197,6 +5868,7 @@ mod see_notes {
             data_checked: tokio::sync::Mutex::new(false),
             data_cache: std::sync::Mutex::default(),
             browser: crate::browser::Hub::new(&crate::config::Browser::default()),
+            tasks: TaskManager::new(),
         };
         for raw in [
             json!({"see": "history_list"}),
@@ -5213,5 +5885,214 @@ mod see_notes {
                 "{raw}: {value}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tasks {
+    use rmcp::model::{TaskPayload, TaskStatus};
+
+    use super::*;
+
+    fn object(value: Value) -> JsonObject {
+        serde_json::from_value(value).expect("object")
+    }
+
+    fn work(delay: Duration, answer: &'static str) -> ToolFuture {
+        Box::pin(async move {
+            tokio::time::sleep(delay).await;
+            plain(answer)
+        })
+    }
+
+    /// Polls `id` until it leaves `working`, for at most 3 s.
+    async fn settled(tasks: &TaskManager, id: &str) -> rmcp::model::DetailedTask {
+        for _ in 0..300 {
+            let task = tasks.get_task(id).expect("known task");
+            if task.task.status != TaskStatus::Working {
+                return task;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("task {id} still working after 3 s");
+    }
+
+    #[tokio::test]
+    async fn a_quick_call_is_answered_inline() {
+        let tasks = TaskManager::new();
+        let response = run_or_task(
+            &tasks,
+            Duration::from_millis(500),
+            TaskOptions::new(),
+            work(Duration::ZERO, "done"),
+        )
+        .await;
+        let CallToolResponse::Complete(result) = response else {
+            panic!("a quick call became a task: {response:?}");
+        };
+        assert_eq!(result_value(&result), json!("done"));
+    }
+
+    #[tokio::test]
+    async fn a_slow_call_becomes_a_task_that_completes() {
+        let tasks = TaskManager::new();
+        let response = run_or_task(
+            &tasks,
+            Duration::from_millis(20),
+            TaskOptions::new(),
+            work(Duration::from_millis(300), "late"),
+        )
+        .await;
+        let CallToolResponse::Task(created) = response else {
+            panic!("a slow call stayed inline: {response:?}");
+        };
+        let task = settled(&tasks, &created.task.task_id).await;
+        let TaskPayload::Completed { result } = task.payload else {
+            panic!("task did not complete: {:?}", task.payload);
+        };
+        let result: CallToolResult = serde_json::from_value(Value::Object(result)).expect("result");
+        assert_eq!(result_value(&result), json!("late"));
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_task_stops_its_work() {
+        let tasks = TaskManager::new();
+        let response = run_or_task(
+            &tasks,
+            Duration::from_millis(10),
+            TaskOptions::new(),
+            work(Duration::from_secs(30), "never"),
+        )
+        .await;
+        let CallToolResponse::Task(created) = response else {
+            panic!("a 30 s call stayed inline: {response:?}");
+        };
+        tasks.cancel_task(&created.task.task_id).expect("cancel");
+        let task = settled(&tasks, &created.task.task_id).await;
+        assert_eq!(task.task.status, TaskStatus::Cancelled);
+    }
+
+    #[test]
+    fn a_scan_settles_on_its_status_or_when_it_stops_moving() {
+        let mut tracker = ScanTracker::default();
+        assert_eq!(
+            scan_settled(&json!({"status": "Audit finished"}), &mut tracker),
+            Some("status")
+        );
+
+        let mut tracker = ScanTracker::default();
+        for n in 0..30 {
+            let moving = json!({"status": "crawling", "request_count": n});
+            assert_eq!(scan_settled(&moving, &mut tracker), None, "poll {n}");
+        }
+        let still = json!({"status": "crawling", "request_count": 99, "issue_count": 1});
+        let ended: Vec<_> = (0..=SCAN_IDLE_POLLS)
+            .map(|_| scan_settled(&still, &mut tracker))
+            .collect();
+        assert!(
+            ended[..SCAN_IDLE_POLLS as usize]
+                .iter()
+                .all(Option::is_none),
+            "{ended:?}"
+        );
+        assert_eq!(ended[SCAN_IDLE_POLLS as usize], Some("idle"));
+    }
+
+    #[test]
+    fn calls_map_to_their_task_plan() {
+        let cases = [
+            (
+                "run",
+                json!({"do": "scanner.start_audit"}),
+                TaskPlan::Follow(Follow::Scan),
+            ),
+            (
+                "run",
+                json!({"do": "scanner", "action": "start_crawl"}),
+                TaskPlan::Follow(Follow::Scan),
+            ),
+            (
+                "run",
+                json!({"do": "turbo_run.start_async"}),
+                TaskPlan::Follow(Follow::Turbo),
+            ),
+            ("browser", json!({"do": "script"}), TaskPlan::Always),
+            ("browser", json!({"do": "browser.script"}), TaskPlan::Always),
+            ("run", json!({"do": "probe.injection"}), TaskPlan::Always),
+            ("run", json!({"do": "proxy_history"}), TaskPlan::Promote),
+            (
+                "run",
+                json!({"batch": [{"do": "burp_up"}]}),
+                TaskPlan::Promote,
+            ),
+            ("guide", json!({}), TaskPlan::Inline),
+            ("proxy_history", json!({}), TaskPlan::Promote),
+        ];
+        for (name, args, wanted) in cases {
+            assert_eq!(
+                task_plan(name, Some(&object(args.clone()))),
+                wanted,
+                "{name} {args}"
+            );
+        }
+    }
+
+    #[test]
+    fn ask_user_is_recognized_only_alone() {
+        let args = object(json!({"do": "Ask-User", "message": "x", "project": "p"}));
+        assert_eq!(
+            ask_user_call("run", Some(&args)).map(Value::Object),
+            Some(json!({"message": "x"}))
+        );
+        let batch = object(json!({"batch": [{"do": "ask_user", "message": "x"}]}));
+        assert!(ask_user_call("run", Some(&batch)).is_none());
+        assert!(ask_user_call("run", Some(&object(json!({"do": "burp_status"})))).is_none());
+    }
+
+    fn ask(value: Value) -> AskArgs {
+        serde_json::from_value(value).expect("ask args")
+    }
+
+    #[test]
+    fn ask_user_forms_and_their_checks() {
+        let mut notes = Vec::new();
+        assert_eq!(
+            ask_schema(&ask(json!({"message": "m", "choices": ["a", "b"]}))),
+            json!({"type": "object", "properties": {"answer": {"type": "string", "title": "Answer", "enum": ["a", "b"]}}, "required": ["answer"]})
+        );
+        assert_eq!(
+            ask_schema(&ask(json!({"message": "m"})))["properties"]["answer"]["type"],
+            "boolean"
+        );
+        let (_, timeout) = ask_params(
+            &ask(json!({"message": "m", "timeout_seconds": 1})),
+            &mut notes,
+        )
+        .expect("valid");
+        assert_eq!(timeout, 10);
+        assert_eq!(notes, ["timeout_seconds_clamped_to 10"]);
+        for bad in [
+            json!({"message": "m", "choices": []}),
+            json!({"message": "m", "choices": ["a", "a"]}),
+            json!({"message": "m", "choices": ["a", " "]}),
+            json!({"message": "m", "choices": ["a"], "text": true}),
+        ] {
+            let error = ask_params(&ask(bad.clone()), &mut Vec::new()).expect_err("refused");
+            assert_eq!(error.to_value()["code"], "invalid_arguments", "{bad}");
+        }
+    }
+
+    #[test]
+    fn ask_user_answers() {
+        let accept: ElicitResult =
+            serde_json::from_value(json!({"action": "accept", "content": {"answer": "b"}}))
+                .expect("result");
+        assert_eq!(
+            ask_answer(&accept),
+            json!({"action": "accept", "answer": "b"})
+        );
+        let decline: ElicitResult =
+            serde_json::from_value(json!({"action": "decline"})).expect("result");
+        assert_eq!(ask_answer(&decline), json!({"action": "decline"}));
     }
 }

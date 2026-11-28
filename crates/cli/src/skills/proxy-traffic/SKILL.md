@@ -24,8 +24,11 @@ itself land in the site map instead (`http-testing`); yesterday's `.burp` files 
 
 ## Workflow
 1. Read: `proxy_history` is paged with `start_index`/`count` and filtered by `host`, `method`, `status_code`,
-   `status_code_range`, `mime_type`, `in_scope_only`. `proxy_history_search` runs a regex over `url`,
-   `request`, `response` or `both` (`search_in`). Paging above the cap is served at the cap with a note.
+   `status_code_range`, `mime_type`, `in_scope_only` and `listener_port` (the Burp proxy listener the item
+   came in on; each item reports it, so one listener per browser identity separates the accounts:
+   `run {"do":"proxy_history","count":20,"host":"example.com","listener_port":8081}`).
+   `proxy_history_search` runs a regex over `url`, `request`, `response` or `both` (`search_in`).
+   Paging above the cap is served at the cap with a note.
 2. Keep results small: metadata only is the default. `include_request` / `include_response` add the full
    text (and unmask `Cookie`, `Authorization` and other sensitive request headers, which are otherwise
    redacted); `max_response_length` cuts it.
@@ -38,7 +41,9 @@ itself land in the site map instead (`http-testing`); yesterday's `.burp` files 
    (`guide {"topic":"proxy-traffic/references/intercept-rules.md"}`).
 6. Authorization over live traffic: `autorize.set_rule`, then browse the app as normal and read
    `run {"do":"autorize.list_matches"}`. For a one-off check of requests you already have, use `auth_diff` or
-   `probe.access_control` (`guide {"topic":"recon-probes"}`).
+   `probe.access_control` (`guide {"topic":"recon-probes"}`). Identities from one ShardBrowser profile and
+   proxy listener per account, and a paired walk across them:
+   `guide {"topic":"webapp-testing/references/identities.md"}`.
 
 ## Pitfalls
 - Proxy history only covers traffic that passed through Burp's Proxy. Requests the `http_*` tools send through

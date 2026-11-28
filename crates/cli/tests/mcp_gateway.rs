@@ -1,8 +1,9 @@
 mod common;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResult, JsonObject, ProtocolVersion, ReadResourceRequestParams,
-    ResourceContents,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ClientCapabilities, ClientConfig,
+    ElicitRequestParams, ElicitResult, ElicitationAction, Implementation, JsonObject,
+    ProtocolVersion, ReadResourceRequestParams, ResourceContents,
 };
 use rmcp::service::{ClientLifecycleMode, ClientServiceExt, RunningService};
 use rmcp::transport::{ConfigureCommandExt, TokioChildProcess};
@@ -162,10 +163,10 @@ async fn run_runs_local_tools_and_reports_routing_errors() {
     );
 
     let prompts = client.list_all_prompts().await.expect("prompts/list");
-    assert_eq!(prompts.len(), 10);
+    assert_eq!(prompts.len(), 11);
 
     let skills = client.list_all_skills().await.expect("skills/list");
-    assert_eq!(skills.len(), 10);
+    assert_eq!(skills.len(), 11);
     assert_eq!(skills[0].uri, "skill://overview/SKILL.md");
     assert!(
         skills.iter().all(|s| s.uri.ends_with("/SKILL.md")),
@@ -235,7 +236,12 @@ async fn full_surface_lists_every_catalog_tool() {
     let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
     let local = names
         .iter()
-        .filter(|n| n.starts_with("history_") || n.starts_with("data_") || n.starts_with("burp_"))
+        .filter(|n| {
+            n.starts_with("history_")
+                || n.starts_with("data_")
+                || n.starts_with("burp_")
+                || **n == "ask_user"
+        })
         .count();
     assert!(
         local > 0 && names.contains(&"history_list") && names.contains(&"data_search"),
@@ -920,6 +926,152 @@ async fn modern_client_uses_server_discover() {
     assert_eq!(
         rows(&call(&client, "run", json!({"do": "history_list", "limit": 1})).await),
         1
+    );
+    client.cancel().await.expect("close");
+}
+
+/// A client that shows every `ask_user` form by answering `answer` and keeps the form's schema.
+#[derive(Clone)]
+struct Asker {
+    answer: Value,
+    tasks: bool,
+    seen: std::sync::Arc<std::sync::Mutex<Vec<Value>>>,
+}
+
+impl Asker {
+    fn new(answer: Value) -> Self {
+        Self {
+            answer,
+            tasks: false,
+            seen: std::sync::Arc::default(),
+        }
+    }
+}
+
+impl rmcp::ClientHandler for Asker {
+    fn get_info(&self) -> ClientConfig {
+        let capabilities = if self.tasks {
+            ClientCapabilities::builder()
+                .enable_elicitation()
+                .enable_tasks()
+                .build()
+        } else {
+            ClientCapabilities::builder().enable_elicitation().build()
+        };
+        ClientConfig::new(capabilities, Implementation::new("asker", "0"))
+    }
+
+    fn create_elicitation(
+        &self,
+        request: ElicitRequestParams,
+        _context: rmcp::service::RequestContext<RoleClient>,
+    ) -> impl Future<Output = Result<ElicitResult, rmcp::ErrorData>> + Send + '_ {
+        if let ElicitRequestParams::FormElicitationParams {
+            requested_schema, ..
+        } = request
+        {
+            self.seen
+                .lock()
+                .expect("seen")
+                .push(serde_json::to_value(requested_schema).expect("schema"));
+        }
+        std::future::ready(Ok(ElicitResult::new(ElicitationAction::Accept)
+            .with_content(json!({"answer": self.answer}))))
+    }
+}
+
+#[tokio::test]
+async fn ask_user_without_elicitation_is_not_supported() {
+    let fixture = common::target("");
+    let client = connect(&fixture).await;
+    let result = call(&client, "run", json!({"do": "ask_user", "message": "x"})).await;
+    assert_eq!(result.is_error, Some(true), "{}", text(&result));
+    assert_eq!(json_of(&result)["code"], "not_supported");
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+async fn ask_user_returns_the_users_choice() {
+    let fixture = common::target("");
+    for modern in [false, true] {
+        let asker = Asker::new(json!("b"));
+        let transport = TokioChildProcess::new(command(&fixture, &["mcp"])).expect("spawn");
+        let client = if modern {
+            asker
+                .clone()
+                .serve_with_lifecycle(
+                    transport,
+                    ClientLifecycleMode::Discover {
+                        preferred_versions: vec![ProtocolVersion::V_2026_07_28],
+                    },
+                )
+                .await
+                .expect("server/discover")
+        } else {
+            asker.clone().serve(transport).await.expect("initialize")
+        };
+        let mut params = CallToolRequestParams::new("run");
+        params.arguments = Some(
+            serde_json::from_value(
+                json!({"do": "ask_user", "message": "pick", "choices": ["a", "b"]}),
+            )
+            .expect("object"),
+        );
+        let result = client.call_tool(params).await.expect("tools/call");
+        assert_ne!(result.is_error, Some(true), "{}", text(&result));
+        assert_eq!(
+            json_of(&result),
+            json!({"action": "accept", "answer": "b"}),
+            "modern: {modern}"
+        );
+        let seen = asker.seen.lock().expect("seen").clone();
+        assert_eq!(seen.len(), 1, "modern: {modern}");
+        assert_eq!(seen[0]["properties"]["answer"]["enum"], json!(["a", "b"]));
+        client.cancel().await.expect("close");
+    }
+}
+
+#[tokio::test]
+async fn ask_user_refuses_a_batch() {
+    let fixture = common::target("");
+    let client = connect(&fixture).await;
+    let result = call(
+        &client,
+        "run",
+        json!({"batch": [{"do": "ask_user", "message": "x"}], "bail": false}),
+    )
+    .await;
+    assert!(
+        text(&result).contains("ask_user runs alone"),
+        "{}",
+        text(&result)
+    );
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+async fn quick_calls_stay_inline_for_task_clients() {
+    let fixture = common::target("");
+    let asker = Asker {
+        tasks: true,
+        ..Asker::new(json!(true))
+    };
+    let client = asker
+        .serve(TokioChildProcess::new(command(&fixture, &["mcp"])).expect("spawn"))
+        .await
+        .expect("initialize");
+    assert!(
+        client
+            .peer_info()
+            .is_some_and(|i| i.capabilities.supports_tasks()),
+        "the gateway declares tasks"
+    );
+    let mut params = CallToolRequestParams::new("run");
+    params.arguments = Some(serde_json::from_value(json!({"do": "burp_status"})).expect("object"));
+    let response = client.call_tool_once(params).await.expect("tools/call");
+    assert!(
+        matches!(response, CallToolResponse::Complete(_)),
+        "{response:?}"
     );
     client.cancel().await.expect("close");
 }

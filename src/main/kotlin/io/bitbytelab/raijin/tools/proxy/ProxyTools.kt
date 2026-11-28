@@ -70,7 +70,8 @@ object ProxyTools {
             description =
                 "Get HTTP proxy history entries with optional filtering by host, method, status code, status code range, MIME type. Returns request/response metadata and optionally full request/response text. " +
                     "Each item has 'id' (Burp's message id, what proxy_annotate takes) and 'index' (its place in the filtered list); next_start_index pages on. " +
-                    "For .burp files or history without Burp use history_list.",
+                    "For .burp files or history without Burp use history_list. " +
+                    "Filter by listener_port to separate traffic of browser profiles that each use their own proxy listener.",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -79,6 +80,12 @@ object ProxyTools {
                                 "start_index",
                                 "Start index of history entries (default 0)",
                                 min = 0,
+                            )
+                            intProp(
+                                "listener_port",
+                                "Only items received on this Burp proxy listener port (e.g. 8081; one listener per browser identity). Each item reports listener_port",
+                                min = 0,
+                                max = 65535,
                             )
                             intProp(
                                 "count",
@@ -162,6 +169,14 @@ object ProxyTools {
                             null
                         }
                     }
+                val listenerPort =
+                    args.int("listener_port", 0..65535)?.let {
+                        if (it != 0) it
+                        else {
+                            ignored += "listener_port"
+                            null
+                        }
+                    }
                 val result =
                     bridge.getHistory(
                         startIndex = args.integer("start_index") ?: 0,
@@ -176,6 +191,7 @@ object ProxyTools {
                         includeResponse = args.bool("include_response", false),
                         statusCodeRange = args.string("status_code_range"),
                         maxResponseLength = args.int("max_response_length", 1..Int.MAX_VALUE),
+                        listenerPort = listenerPort,
                     )
                 val notes =
                     if (ignored.isEmpty()) emptyList()

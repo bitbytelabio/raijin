@@ -60,6 +60,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
         statusCodeRange: String?,
         maxResponseLength: Int?,
         includeHeaders: Boolean = true,
+        listenerPort: Int? = null,
     ): JsonObject {
         // Resolve the optional MIME type filter up front so an unrecognized value
         // produces a clear error instead of silently dropping the filter (which
@@ -93,6 +94,8 @@ internal class ProxyHistory(private val api: MontoyaApi) {
             try {
                 if (inScopeOnly && !item.request().isInScope()) return@ProxyHistoryFilter false
                 if (resolvedMimeType != null && item.mimeType() != resolvedMimeType)
+                    return@ProxyHistoryFilter false
+                if (listenerPort != null && safe { item.listenerPort() } != listenerPort)
                     return@ProxyHistoryFilter false
                 // Each value is read only when its criterion is set, and guarded: a malformed
                 // request throws from host()/method() and must not abort the whole read.
@@ -436,6 +439,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                     put("port", service.port())
                     put("secure", service.secure())
                 }
+            safe { item.listenerPort() }?.let { put("listener_port", it) }
             val method = safe { item.finalRequest().method() }
             val url = safe { item.finalRequest().url() }
             val path = safe { item.finalRequest().path() }

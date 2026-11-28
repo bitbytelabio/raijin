@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### raijin CLI
+- MCP Tasks (SEP-2663): for a client that declares tasks, `scanner.start_crawl`/`start_audit` and `turbo_run.start`/`start_async` return a task that ends when the scan or run ends (with `ended_by`, the last status and an audit's issues); cancelling the task deletes the scan or stops the run. Probes, `recon.content_discovery`/`param_mine`, `http_fuzz`, `scanner.generate_report`, `browser.script` and `burp_up` always return a task, and any other call still running after 5 s becomes one. Clients without tasks see no change.
+- `ask_user` asks the user through the client's elicitation: a confirmation, one of `choices`, or free text (`text:true`). It runs alone, not in a batch, on both the legacy era (server request) and 2026-07-28 (`input_required`); a client without elicitation gets `not_supported`.
+- A top-level `run` argument written `{"$file":"<path>"}` is replaced with the file's text (UTF-8, at most 16 MiB, relative to the target folder); `"lines":true` gives its non-empty lines as an array.
+- New playbook `webapp-testing`: map a journey in ShardBrowser through Burp, propose hypotheses from what was seen, test the one the user picks with a baseline, a control and one variant, escalate to a probe only on a signal, prove blind (OAST) variants with Burp Collaborator interactions, and keep the evidence in Burp. References cover mapping, identities (one proxy listener and profile per account), signals, evidence and seven classes. `overview`, `recon-probes`, `proxy-traffic` and `http-testing` point to it.
+
+### Extension
+- `proxy_history` takes `listener_port` and reports each item's `listener_port`, so the traffic of browser profiles that each use their own proxy listener can be told apart.
+
 ## 3.1.0
 
 ### raijin CLI

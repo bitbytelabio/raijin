@@ -6736,7 +6736,7 @@
     },
     {
       "name": "proxy_history",
-      "description": "Get HTTP proxy history entries with optional filtering by host, method, status code, status code range, MIME type. Returns request/response metadata and optionally full request/response text. Each item has 'id' (Burp's message id, what proxy_annotate takes) and 'index' (its place in the filtered list); next_start_index pages on. For .burp files or history without Burp use history_list.",
+      "description": "Get HTTP proxy history entries with optional filtering by host, method, status code, status code range, MIME type. Returns request/response metadata and optionally full request/response text. Each item has 'id' (Burp's message id, what proxy_annotate takes) and 'index' (its place in the filtered list); next_start_index pages on. For .burp files or history without Burp use history_list. Filter by listener_port to separate traffic of browser profiles that each use their own proxy listener.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6744,6 +6744,12 @@
             "type": "integer",
             "minimum": 0,
             "description": "Start index of history entries (default 0)"
+          },
+          "listener_port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "Only items received on this Burp proxy listener port (e.g. 8081; one listener per browser identity). Each item reports listener_port"
           },
           "count": {
             "type": "integer",

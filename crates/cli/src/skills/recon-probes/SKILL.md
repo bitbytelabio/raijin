@@ -6,7 +6,9 @@ description: Use when mapping a target or testing one vulnerability class. Recon
 
 Map a target (fingerprint, content discovery, parameter mining, JavaScript endpoints, OpenAPI) and test one
 vulnerability class at a time with a guided probe, or compare identities (authorization). A full Burp Scanner
-crawl and audit is `scanner-audit`; sending and varying requests by hand is `http-testing`.
+crawl and audit is `scanner-audit`; sending and varying requests by hand is `http-testing`. In an end-to-end
+web app test the probes are the escalation step of `webapp-testing`: run one after a baseline, a control and
+one variant showed a signal for its class.
 
 ## Pick the call
 
@@ -32,9 +34,11 @@ crawl and audit is `scanner-audit`; sending and varying requests by hand is `htt
 ## Workflow
 1. Scope first: `run {"do":"scope.include","url":"https://example.com"}`.
 2. Fingerprint: `recon.fingerprint`.
-3. Discover: `recon.content_discovery`, `recon.js_endpoints` (browse the target first), `api_import_openapi`.
+3. Discover: `recon.content_discovery`, `recon.js_endpoints` (map it first:
+   `guide {"topic":"webapp-testing/references/mapping.md"}`), `api_import_openapi`.
 4. Mine parameters: `recon.param_mine`.
-5. Probe the class the target suggests (table above).
+5. Probe the class the target suggests (table above; observed signals map to classes in
+   `guide {"topic":"webapp-testing/references/signals.md"}`).
 6. Confirm a hit with `http_send_request`, then record it.
 
 ## Pitfalls
@@ -57,3 +61,5 @@ The probe's lead reproduces with one `http_send_request`, and it is recorded:
 - `guide {"topic":"recon-probes/references/probes.md"}`: the CORS, cache, GraphQL and injection probes.
 - `guide {"topic":"recon-probes/references/authz.md"}`: `auth_diff`, `probe.access_control`, `probe.idor`.
 - `guide {"topic":"recon-probes/references/jwt.md"}`: `probe.jwt` modes, `jwt_keys`, `util.jwt_decode`.
+- `guide {"topic":"webapp-testing"}`: mapping in ShardBrowser, one profile per identity, hypotheses tested
+  with a baseline, a control and one variant before any probe, evidence.

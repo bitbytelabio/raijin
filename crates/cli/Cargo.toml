@@ -25,7 +25,7 @@ playwright-rs.workspace = true
 regex.workspace = true
 regex-syntax.workspace = true
 reqwest = { workspace = true, features = ["json", "rustls"] }
-rmcp = { workspace = true, features = ["server", "transport-io", "schemars"] }
+rmcp = { workspace = true, features = ["server", "transport-io", "schemars", "elicitation"] }
 rustls.workspace = true
 schemars.workspace = true
 semver.workspace = true

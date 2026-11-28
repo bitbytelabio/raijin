@@ -19,7 +19,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 ## Proxy (domain `proxy`)
 | Tool | Actions | What it does |
 |---|---|---|
-| `proxy_history` | | Read Proxy history, paged and filtered |
+| `proxy_history` | | Read Proxy history, paged and filtered; `listener_port` keeps one proxy listener's traffic (one listener per browser identity) |
 | `proxy_history_search` | | Regex over Proxy history |
 | `proxy_annotate` | | Comment and highlight a Proxy history item |
 | `proxy_auto_auth` | | Set an auth header on every proxied request to a host pattern |
@@ -70,5 +70,20 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | Tool | Domain | What it does |
 |---|---|---|
 | `burp_up`, `burp_down`, `burp_status` | `lifecycle` | Start, stop and inspect this target's CLI-managed Burp instances |
+| `ask_user` | `lifecycle` | Ask the user through the MCP client and wait: a confirmation, one of `choices`, or free text; runs alone, `not_supported` means ask in chat |
 | `history_list`, `history_show`, `history_search`, `history_endpoints`, `history_diff`, `history_export` | `history` | Offline review of the `.burp` projects (`guide {"topic":"offline-history"}`) |
 | `data_list`, `data_search`, `data_get`, `data_payloads`, `data_add`, `data_import`, `data_update` | `data` | PortSwigger cheat sheets, BChecks, Bambdas and this target's own data (`guide {"topic":"data-library"}`) |
+
+## Browser (tool `browser`)
+Call an action with `do` set to its name, e.g. `browser {"do":"page","profile_id":"<id>","cmd":"snapshot -i"}`.
+`browser {"do":"actions"}` lists every action and `guide {"topic":"browser.page"}` gives one action's
+parameters. Web app testing with it: `guide {"topic":"webapp-testing"}`.
+
+| Group | Key actions | What it does |
+|---|---|---|
+| `profiles` | `health_check`, `create_temporary_profile`, `create_profile`, `start_profile`, `stop_profile`, `list_running`, `export_cookies`, `import_cookies` | ShardBrowser profiles: one per identity; `via_burp` (or `proxy` to its own Burp listener) routes it through Burp |
+| `proxies`, `library` | `list_proxies`, `add_proxy`, `list_folders`, `list_tags`, `list_templates`, `create_profile_from_template` | Stored proxies, folders, extensions, bookmarks, tags, templates |
+| `page` | `page` | agent-browser commands on a running profile (`cmd` or `cmds`: `open`, `snapshot -i`, `click`, `get text`, `cookies`, `network requests`, `eval`, ...) |
+| `human`, `touch` | `human_click`, `human_fill`, `human_type`, `human_move`, `touch_tap`, `touch_swipe` | Human-timed mouse, keyboard and touch input |
+| `script` | `script`, `list_scripts`, `delete_script` | Playwright JavaScript against a running profile |
+| `automation` | `list_automation_projects`, `run_automation_project`, `automation_status` | ShardBrowser automation-block projects |
