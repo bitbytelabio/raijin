@@ -59,6 +59,12 @@ for high-speed work: single-packet race conditions, HTTP/2 and HTTP/3 gates, req
 
 ### 2. Install and load
 
+**Homebrew** (macOS Apple Silicon, Linux x86_64 and arm64): installs `raijin` and `raijin.jar` (at `$(brew --prefix raijin)/libexec/raijin.jar`). Upgrade with `brew upgrade raijin`.
+
+```bash
+brew install bitbytelabio/tap/raijin
+```
+
 **Install script** (macOS and Linux, x86_64 and arm64): installs the `raijin` CLI and the extension `raijin.jar` into `~/.local/bin`.
 
 ```bash
@@ -82,7 +88,7 @@ cd raijin
 ./gradlew build          # -> build/libs/raijin.jar
 ```
 
-In Burp: **Extensions → Installed → Add → Extension type: Java →** select the jar (`~/.local/bin/raijin.jar`, the downloaded one, or `build/libs/raijin.jar`).
+In Burp: **Extensions → Installed → Add → Extension type: Java →** select the jar (`~/.local/bin/raijin.jar`, `$(brew --prefix raijin)/libexec/raijin.jar`, the downloaded one, or `build/libs/raijin.jar`).
 A **Raijin** tab appears, and the extension output prints the endpoints and counts (`MCP Prompts: 8`, ...). With the CLI you can skip this step: `raijin up` loads the extension itself (see [CLI](#cli-optional)).
 
 ### 3. Connect your MCP client
@@ -123,7 +129,7 @@ raijin down
 raijin update            # latest CLI + raijin.jar; `--check` only reports, `raijin update 2.3.0` pins a release
 ```
 
-`raijin update` replaces the `raijin` binary and the `raijin.jar` beside it with a GitHub release (checksum-verified, renamed into place, so a running Burp keeps its loaded jar). Burp projects of the current target that are still running keep the old jar until restarted; `raijin update --force` reinstalls even when up to date and restarts them. `raijin up` prints a note when a newer release exists (checked at most once a day; `RAIJIN_NO_UPDATE_CHECK=1` turns it off).
+`raijin update` replaces the `raijin` binary and the `raijin.jar` beside it with a GitHub release (checksum-verified, renamed into place, so a running Burp keeps its loaded jar). Burp projects of the current target that are still running keep the old jar until restarted; `raijin update --force` reinstalls even when up to date and restarts them. `raijin up` prints a note when a newer release exists (checked at most once a day; `RAIJIN_NO_UPDATE_CHECK=1` turns it off). Homebrew installs refuse it: run `brew upgrade raijin`.
 
 `raijin mcp` serves MCP 2026-07-28 (`server/discover`) and the older `initialize` handshake. It has two tools: `guide` (running Burp instances, every tool by domain, one tool's `inputSchema`, a playbook) and `run` (`{"do":"scope.check","url":"https://example.com"}`, or a `batch` of such steps). The playbooks ship in the binary and are served as prompts, Skills-extension entries and `skill://<name>/SKILL.md` resources.
 

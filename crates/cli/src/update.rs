@@ -50,7 +50,10 @@ pub async fn run(opts: Options) -> Result<()> {
 
     if check {
         if wanted > current {
-            println!("raijin {wanted} is available (this is {current}); run raijin update");
+            println!(
+                "raijin {wanted} is available (this is {current}); run {}",
+                upgrade_command()
+            );
         } else {
             println!("raijin {current} is up to date");
         }
@@ -93,6 +96,12 @@ async fn install(client: &reqwest::Client, current: &Version, wanted: &Version) 
         bail!("no release build for {os} {arch}");
     };
     let exe = fs::canonicalize(std::env::current_exe()?)?;
+    if managed_by_homebrew(&exe) {
+        bail!(
+            "raijin at {} is managed by Homebrew; run brew upgrade raijin",
+            exe.display()
+        );
+    }
     let dir = exe
         .parent()
         .context("the raijin binary has no parent directory")?;
@@ -216,6 +225,23 @@ async fn restart_running(exe: &Path, current: &Version, force: bool) -> Result<(
     Ok(())
 }
 
+/// A Homebrew keg (`<prefix>/Cellar/raijin/<version>/...`): `brew upgrade raijin` owns it.
+fn managed_by_homebrew(exe: &Path) -> bool {
+    exe.components().any(|c| c.as_os_str() == "Cellar")
+}
+
+/// What to tell the user to run for a newer release: Homebrew kegs upgrade through `brew`.
+fn upgrade_command() -> &'static str {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|e| fs::canonicalize(e).ok());
+    if exe.is_some_and(|e| managed_by_homebrew(&e)) {
+        "brew upgrade raijin"
+    } else {
+        "raijin update"
+    }
+}
+
 /// The latest release's version, from the redirect of `/releases/latest` (no API, no token).
 async fn latest(client: &reqwest::Client) -> Result<String> {
     let response = client
@@ -293,8 +319,12 @@ pub async fn hint() -> Option<String> {
         }
         check.latest
     }?;
-    (Version::parse(&found).ok()? > Version::parse(VERSION).ok()?)
-        .then(|| format!("raijin {found} is available (this is {VERSION}); run raijin update"))
+    (Version::parse(&found).ok()? > Version::parse(VERSION).ok()?).then(|| {
+        format!(
+            "raijin {found} is available (this is {VERSION}); run {}",
+            upgrade_command()
+        )
+    })
 }
 
 async fn lookup_latest() -> Option<String> {
@@ -356,5 +386,18 @@ mod tests {
         );
         assert_eq!(plan(&v("2.3.1"), &v("2.3.0"), true, false), Plan::Install);
         assert_eq!(plan(&v("2.3.0"), &v("2.3.1"), false, false), Plan::Install);
+    }
+
+    #[test]
+    fn homebrew_kegs_are_detected() {
+        for keg in [
+            "/opt/homebrew/Cellar/raijin/3.1.0/libexec/raijin",
+            "/home/linuxbrew/.linuxbrew/Cellar/raijin/3.1.0/libexec/raijin",
+        ] {
+            assert!(managed_by_homebrew(Path::new(keg)), "{keg}");
+        }
+        for other in ["/Users/me/.local/bin/raijin", "/usr/local/bin/raijin"] {
+            assert!(!managed_by_homebrew(Path::new(other)), "{other}");
+        }
     }
 }

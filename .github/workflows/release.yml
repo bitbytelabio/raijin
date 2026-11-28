@@ -182,3 +182,54 @@ jobs:
             | RAIJIN_VERSION="$version" RAIJIN_INSTALL_DIR="$RUNNER_TEMP/bin" sh
           "$RUNNER_TEMP/bin/raijin" --version | grep -Fx "raijin $version"
           unzip -l "$RUNNER_TEMP/bin/raijin.jar" catalog/tools.json
+
+  # Regenerates Formula/raijin.rb in bitbytelabio/homebrew-tap. HOMEBREW_TAP_DEPLOY_KEY is the private
+  # half of a write deploy key on that repo; without it the job warns and skips. Pre-releases are not bumped.
+  homebrew:
+    needs: cli
+    if: ${{ !contains(github.event.inputs.tag || github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Bump the Homebrew formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOMEBREW_TAP_DEPLOY_KEY" ]; then
+            echo "::warning::HOMEBREW_TAP_DEPLOY_KEY is not set; the Homebrew formula was not bumped"
+            exit 0
+          fi
+          VERSION="${TAG#v}"
+          gh release download "$TAG" -p '*.sha256' -D "$RUNNER_TEMP/shas"
+          sha() { cut -d' ' -f1 "$RUNNER_TEMP/shas/$1.sha256"; }
+          jar=$(sha "raijin-$VERSION.jar")
+          mac_arm=$(sha "raijin-cli-$VERSION-aarch64-apple-darwin.tar.gz")
+          linux_arm=$(sha "raijin-cli-$VERSION-aarch64-unknown-linux-gnu.tar.gz")
+          linux_x86=$(sha "raijin-cli-$VERSION-x86_64-unknown-linux-gnu.tar.gz")
+          ssh_dir="$RUNNER_TEMP/tap-ssh"
+          mkdir -m 700 "$ssh_dir"
+          (umask 077; printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$ssh_dir/key")
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
+          git clone --depth 1 git@github.com:bitbytelabio/homebrew-tap.git "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Formula"
+          .github/scripts/render-homebrew-formula.sh "$VERSION" "$jar" "$mac_arm" "$linux_arm" "$linux_x86" > "$RUNNER_TEMP/tap/Formula/raijin.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/raijin.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "raijin $VERSION"
+          for _ in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          echo "::error::could not push the Homebrew formula bump"
+          exit 1
