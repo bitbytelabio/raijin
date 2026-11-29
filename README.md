@@ -11,7 +11,7 @@ for high-speed work: single-packet race conditions, HTTP/2 and HTTP/3 gates, req
 ![Burp Suite 2026.2+](https://img.shields.io/badge/Burp%20Suite-2026.2%2B-orange.svg)
 ![Java 25](https://img.shields.io/badge/Java-25-red.svg)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg)
-![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-black.svg)
+![MCP](https://img.shields.io/badge/MCP-stdio%20(raijin%20mcp)-black.svg)
 
 [Quick start](#-quick-start) ·
 [Tools](#-tools) ·
@@ -89,34 +89,36 @@ cd raijin
 ```
 
 In Burp: **Extensions → Installed → Add → Extension type: Java →** select the jar (`~/.local/bin/raijin.jar`, `$(brew --prefix raijin)/libexec/raijin.jar`, the downloaded one, or `build/libs/raijin.jar`).
-A **Raijin** tab appears, and the extension output prints the endpoints and counts (`MCP Prompts: 8`, ...). With the CLI you can skip this step: `raijin up` loads the extension itself (see [CLI](#cli-optional)).
+A **Raijin** tab appears, and the extension output prints the endpoints and counts (`Tools: ...  |  Resources: ...`). With the CLI you can skip this step: `raijin up` loads the extension itself (see [CLI](#cli)).
 
-### 3. Connect your MCP client
+### 3. Connect your agent
 
-**Claude Code**
+Agents connect to `raijin mcp`, the CLI's stdio MCP server. The extension serves no MCP endpoint of its own: the CLI reaches it over its JSON tool API (`/api/v1`).
+
+**With `raijin up`** (the CLI starts Burp): `raijin init` registers `raijin mcp` in `.mcp.json` and `.omp/mcp.json` (see [CLI](#cli)).
+
+**With a Burp you started yourself** (jar loaded by hand):
 
 ```bash
-claude mcp add --transport http burpsuite http://127.0.0.1:9876/mcp
+claude mcp add raijin -- raijin mcp --remote http://127.0.0.1:9876
 ```
 
-**Any client with a JSON config** (`.mcp.json`, omp's `.omp/mcp.json`, ...)
+or, in any client with a JSON config:
 
 ```json
 {
   "mcpServers": {
-    "burpsuite": { "type": "http", "url": "http://127.0.0.1:9876/mcp" }
+    "raijin": { "command": "raijin", "args": ["mcp", "--remote", "http://127.0.0.1:9876"] }
   }
 }
 ```
 
-**Clients that only speak stdio** (Claude Desktop): bridge to the Streamable HTTP endpoint with [supergateway](https://github.com/supercorp-ai/supergateway), see [`configs/mcp-claude-desktop.json`](configs/mcp-claude-desktop.json).
-
 Then ask your agent something like *"Load the overview skill, check the scope, and summarise the proxy history for example.com"*.
 
 > [!TIP]
-> The **Raijin → Server** sub-tab shows the exact client config for your current bind address and ports; **Copy MCP Config** includes the bearer token when the listeners require one.
+> The **Raijin → Server** sub-tab shows the `[remote]` section of `raijin.toml` for your current bind address and ports, and the token export when the listeners require one.
 
-### CLI (optional)
+### CLI
 
 The `raijin` CLI (installed by the script in step 2) launches Burp with Raijin per target folder and serves the `raijin mcp` stdio gateway:
 
@@ -139,9 +141,7 @@ raijin update            # latest CLI + raijin.jar; `--check` only reports, `rai
 
 | Endpoint | Default URL | Notes |
 |---|---|---|
-| MCP, Streamable HTTP | `http://127.0.0.1:9876/mcp` | **Use this.** Also served on `9877`. |
-| MCP, legacy SSE | `http://127.0.0.1:9876/` | Root path, not `/sse`. Deprecated by the MCP spec; kept for old `"type": "sse"` configs. |
-| Tool API (JSON) | `http://127.0.0.1:9876/api/v1` | What `raijin mcp` calls: `GET /tools`, `POST /tools/<name>` with the arguments object, `GET /info`. Same security as `/mcp`. |
+| Tool API (JSON) | `http://127.0.0.1:9876/api/v1` | The only contract between the CLI and the extension: `GET /info`, `GET /tools`, `POST /tools/<name>` with the arguments object, `GET /resources`, `GET /resources/read?uri=`. Also served on `9877`. |
 | Dashboard | `http://127.0.0.1:9878/` | Live web view of activity, stats, proxy traffic and rules. |
 
 With remote access on, every endpoint needs the bearer token; see [Security model](#-security-model).
@@ -150,11 +150,7 @@ With remote access on, every endpoint needs the bearer token; see [Security mode
 
 | File | Purpose |
 |---|---|
-| [`configs/mcp-claude-code-direct.json`](configs/mcp-claude-code-direct.json) | Claude Code, direct to Burp. |
-| [`configs/mcp-claude-code-caddy.json`](configs/mcp-claude-code-caddy.json) | Claude Code through the Caddy proxy on `:9900`. |
-| [`configs/mcp-claude-desktop.json`](configs/mcp-claude-desktop.json) | Claude Desktop via supergateway (Streamable HTTP `/mcp`). |
-| [`configs/Caddyfile`](configs/Caddyfile) | Caddy profiles: a local streaming proxy on `127.0.0.1:9900`–`9902` that checks the Host itself, and a remote-VM profile with TLS and a bearer check. |
-| [`configs/setup.sh`](configs/setup.sh) | Builds the jar (`./gradlew build`), optionally installs the Caddyfile, prints the client config. |
+| [`configs/Caddyfile`](configs/Caddyfile) | Caddy profiles: a local proxy on `127.0.0.1:9900`–`9902` that checks the Host itself, and a remote-VM profile with TLS and a bearer check for `[remote] url`. |
 
 ---
 
@@ -365,7 +361,7 @@ On loopback (the default) there is **no token to manage**. Protection is:
 - **Host-header allowlist** against DNS rebinding.
 - **Origin lockdown** so web pages in your browser cannot call localhost.
 
-**Remote / VM mode.** Another bind address (`mcp_bind_host`) needs the operator opt-in `mcp_allow_remote_bind`. Every listener then requires `Authorization: Bearer <token>` (generated and shown on the **Server** tab; **Copy MCP Config** includes it), optionally narrowed by a source IP/CIDR allowlist (`mcp_allowed_ips`) and extra allowed host names (`mcp_allowed_hosts`). `mcp_require_auth` turns the token on for loopback too. SSH port forwarding, a VPN address or the Caddy profile keep Raijin itself on loopback. Details, including the browser cookie and the Caddy setup: [SECURITY.md](docs/dev/ultra/SECURITY.md).
+**Remote / VM mode.** Another bind address (`mcp_bind_host`) needs the operator opt-in `mcp_allow_remote_bind`. Every listener then requires `Authorization: Bearer <token>` (generated and shown on the **Server** tab; **Copy export** gives the `RAIJIN_TOKEN` line for `[remote] token_env`), optionally narrowed by a source IP/CIDR allowlist (`mcp_allowed_ips`) and extra allowed host names (`mcp_allowed_hosts`). `mcp_require_auth` turns the token on for loopback too. SSH port forwarding, a VPN address or the Caddy profile keep Raijin itself on loopback. Details, including the browser cookie and the Caddy setup: [SECURITY.md](docs/dev/ultra/SECURITY.md).
 
 > [!CAUTION]
 > On loopback any local process can call the tools, and the tools drive your Burp (including running Python through Turbo). Do not run Raijin on a shared machine.
@@ -378,8 +374,8 @@ Outbound requests from the `http_*`, recon and probe tools are checked against B
 
 | Setting | JVM property | Burp preference | Default |
 |---|---|---|---|
-| MCP port (SSE + Streamable HTTP) | `raijin.ssePort` | `mcp_sse_port` | `9876` |
-| Second MCP port | `raijin.httpPort` | `mcp_http_port` | `9877` |
+| Tool API port | `raijin.ssePort` | `mcp_sse_port` | `9876` |
+| Second tool API port | `raijin.httpPort` | `mcp_http_port` | `9877` |
 | Dashboard port | `raijin.dashboardPort` | `mcp_dashboard_port` | `9878` |
 | Bind address | `raijin.bindHost` | `mcp_bind_host` | `127.0.0.1` |
 | Allow a non-loopback bind | `raijin.allowRemoteBind` | `mcp_allow_remote_bind` | `false` |
@@ -419,7 +415,7 @@ All source is Kotlin, Montoya API only (`compileOnly`), namespace `io.bitbytelab
 ```text
 src/main/kotlin/io/bitbytelab/raijin/
 ├── core/        shared helpers (JSON arguments and truncation, payload libraries, wordlists, similarity)
-├── transport/   MCP server, Streamable HTTP + SSE, JSON tool API, security and remote access, resources, dashboard, JSONL stores
+├── transport/   tool registry (MCP SDK, in process), JSON tool API, security and remote access, resources, dashboard, JSONL stores
 ├── safety/      scope gate, request hygiene (wire encoding, Content-Length), regex and send time limits
 ├── bridge/      *Bridge.kt wrappers over Burp APIs
 ├── recon/       param mining, content discovery, JS endpoints and source maps

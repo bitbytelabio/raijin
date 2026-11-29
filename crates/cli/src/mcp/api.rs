@@ -57,21 +57,22 @@ impl fmt::Display for ApiError {
 /// Bytes of an error body quoted in a message.
 const ERROR_BODY_BYTES: usize = 500;
 
-/// The tool API base for the Raijin URL `raw`: an `/api/v1` URL as is, a trailing `/mcp` segment
-/// replaced by `/api/v1`, and any other path kept as a reverse-proxy prefix (`https://h/raijin/mcp`
-/// and `https://h/raijin` → `https://h/raijin/api/v1`; `http://127.0.0.1:9876` →
-/// `http://127.0.0.1:9876/api/v1`).
+/// The tool API base for the Raijin URL `raw`: an `/api/v1` URL as is, and any other path kept as
+/// a reverse-proxy prefix (`https://h/raijin` → `https://h/raijin/api/v1`; `http://127.0.0.1:9876`
+/// → `http://127.0.0.1:9876/api/v1`). A URL ending in `/mcp` is refused: the extension serves no
+/// MCP endpoint.
 fn api_base(raw: &str) -> Result<String, String> {
     let mut url = url::Url::parse(raw).map_err(|e| format!("bad Raijin URL {raw}: {e}"))?;
     if url.cannot_be_a_base() {
         return Err(format!("bad Raijin URL {raw}: not an http(s) URL"));
     }
     let path = url.path().trim_end_matches('/');
-    let prefix = path
-        .strip_suffix("/api/v1")
-        .or_else(|| path.strip_suffix("/mcp"))
-        .unwrap_or(path)
-        .to_owned();
+    if path.ends_with("/mcp") {
+        return Err(format!(
+            "Raijin URL {raw} ends in /mcp, which Raijin no longer serves: use the listener's base URL (http://<host>:<port>) or its /api/v1"
+        ));
+    }
+    let prefix = path.strip_suffix("/api/v1").unwrap_or(path).to_owned();
     url.set_path(&format!("{prefix}/api/v1"));
     url.set_query(None);
     url.set_fragment(None);
@@ -259,19 +260,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_api_sits_beside_the_mcp_path() {
+    fn the_api_is_the_listener_base_plus_api_v1() {
         assert_eq!(
-            api_base("http://127.0.0.1:9876/mcp").as_deref(),
-            Ok("http://127.0.0.1:9876/api/v1")
-        );
-        assert_eq!(
-            api_base("https://burp.lan:8443/mcp/?x=1#f").as_deref(),
+            api_base("https://burp.lan:8443/api/v1/?x=1#f").as_deref(),
             Ok("https://burp.lan:8443/api/v1")
         );
-        assert_eq!(
-            api_base("https://burp.lan/raijin/mcp").as_deref(),
-            Ok("https://burp.lan/raijin/api/v1")
-        );
+        for gone in ["http://127.0.0.1:9876/mcp", "https://burp.lan/raijin/mcp/"] {
+            let refused = api_base(gone).expect_err(gone);
+            assert!(refused.contains("no longer serves"), "{refused}");
+        }
         for base in [
             "http://127.0.0.1:9876",
             "http://127.0.0.1:9876/",
@@ -362,7 +359,7 @@ mod tests {
 
         let api = ToolApi::new();
         let endpoint = Endpoint {
-            url: format!("http://127.0.0.1:{port}/mcp"),
+            url: format!("http://127.0.0.1:{port}"),
             token: None,
         };
         let tools = api.tools(&endpoint).await.expect("tools");
@@ -392,7 +389,7 @@ mod tests {
         assert_eq!(read.contents.len(), 1, "{read:?}");
 
         let down = Endpoint {
-            url: "http://127.0.0.1:9/mcp".to_owned(),
+            url: "http://127.0.0.1:9".to_owned(),
             token: None,
         };
         let unreachable = api.call(&down, "t", None).await.expect_err("no listener");
@@ -402,7 +399,7 @@ mod tests {
         );
 
         let old = Endpoint {
-            url: format!("http://127.0.0.1:{port}/old/mcp"),
+            url: format!("http://127.0.0.1:{port}/old"),
             token: None,
         };
         let no_api = api.tools(&old).await.expect_err("no /old/api/v1");

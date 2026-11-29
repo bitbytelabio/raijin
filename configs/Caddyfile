@@ -5,10 +5,10 @@
 # commented out until you fill it in.
 #
 #   Profile A, local proxy on the Burp machine (plain HTTP on loopback):
-#     http://127.0.0.1:9900/mcp (primary MCP), :9901/mcp (secondary MCP), :9902 (dashboard)
+#     http://127.0.0.1:9900 (primary tool API), :9901 (secondary tool API), :9902 (dashboard)
 #   Profile B, Burp in a VM: HTTPS on the VM address with Caddy's internal CA, a bearer token
-#     checked by Caddy for MCP and basic auth for the dashboard:
-#     https://<VM-IP>:9443/mcp (MCP), https://<VM-IP>:9444 (dashboard)
+#     checked by Caddy for the tool API and basic auth for the dashboard:
+#     https://<VM-IP>:9443 (tool API, the CLI's [remote] url), https://<VM-IP>:9444 (dashboard)
 #
 # Raijin answers "403 invalid Host header" to any Host it does not know (its anti DNS-rebinding
 # check), so every upstream rewrites Host to the loopback address Raijin listens on. That rewrite
@@ -16,14 +16,14 @@
 # (127.0.0.1 and localhost in Profile A, the VM address in Profile B), and a request for any other
 # Host, such as a DNS-rebound name (http://rebind.example:9902 resolving to 127.0.0.1), never
 # reaches Raijin. Never proxy from a host-less address such as http://:9902: it accepts every Host.
-# Raijin's ports default to 9876 (MCP primary), 9877 (MCP secondary) and 9878 (dashboard); change
+# Raijin's ports default to 9876 (tool API primary), 9877 (tool API secondary) and 9878 (dashboard); change
 # the numbers below if you changed mcp_sse_port / mcp_http_port / mcp_dashboard_port.
 #
 # Install (Linux): sudo cp configs/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 # Or run it in the foreground: caddy run --config configs/Caddyfile
 
-# One Raijin listener on loopback. Responses stream (Streamable HTTP, SSE), so nothing is
-# buffered and no timeout cuts a long-lived stream.
+# One Raijin listener on loopback. Nothing is buffered and no timeout cuts a long tool call or the
+# dashboard's /events stream.
 (raijin) {
 	reverse_proxy 127.0.0.1:{args[0]} {
 		header_up Host 127.0.0.1:{args[0]}
@@ -69,7 +69,7 @@ http://:9900, http://:9901, http://:9902 {
 	respond "invalid Host header" 403
 }
 
-# ---- Profile B: Burp in a VM, MCP clients on the host machine ---------------------------------
+# ---- Profile B: Burp in a VM, the raijin CLI on the host machine ------------------------------
 #
 # 1. Replace 192.168.56.10 with the VM address the host reaches (VirtualBox / VMware host-only,
 #    LAN, or the Tailscale / WireGuard IP). Raijin itself stays on 127.0.0.1.
@@ -81,10 +81,11 @@ http://:9900, http://:9901, http://:9902 {
 # 3. Create the dashboard password hash: caddy hash-password --plaintext '<password>'
 #    (Caddy older than 2.8 spells the directive `basicauth`).
 # 4. On the host machine, trust Caddy's local CA: copy root.crt from Caddy's data directory
-#    (caddy/pki/authorities/local/root.crt) and point the client at it, for example
-#    NODE_EXTRA_CA_CERTS=/path/to/root.crt for Node-based MCP clients.
-# 5. Client config: {"type": "http", "url": "https://192.168.56.10:9443/mcp",
-#                    "headers": {"Authorization": "Bearer <RAIJIN_TOKEN>"}}
+#    (caddy/pki/authorities/local/root.crt) into the host's system trust store.
+# 5. raijin.toml on the host machine, with RAIJIN_TOKEN set in the environment:
+#        [remote]
+#        url = "https://192.168.56.10:9443"
+#        token_env = "RAIJIN_TOKEN"
 #
 # https://192.168.56.10:9443 {
 # 	bind 192.168.56.10

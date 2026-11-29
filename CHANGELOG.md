@@ -15,8 +15,10 @@
 - `cargo clippy --all-targets` builds the vendored agent-browser tests again (`src/test_utils.rs` and its dev-dependencies restored).
 - `raijin up` starts Burp with its AI features off (`user_options.ai.enabled`); `burp_ai = true` in `raijin.toml` turns them on. Applied per launch, `~/.BurpSuite` is not touched.
 - A followed crawl's status line counts new site map entries instead of Burp's requests and issues.
+- `raijin status` shows each project's tool API URL (`api:`, JSON `api_url`) instead of an MCP URL. A `[remote] url` or `--remote` ending in `/mcp` is refused with a hint: give the listener's base URL.
 
 ### Extension
+- **Breaking:** the listeners no longer serve MCP. Streamable HTTP at `/mcp` and legacy SSE at `/` are gone; the JSON tool API at `/api/v1` is the only contract between the `raijin` CLI and the extension, and the MCP SDK `Server` stays only as the in-process tool registry behind it. Agents connect to `raijin mcp` (`raijin init` registers it; for a Burp started by hand, `raijin mcp --remote http://127.0.0.1:9876`). The Server tab and the dashboard show the tool API URLs and a `[remote]` section for `raijin.toml` instead of MCP client configs; `burp_info` reports `api_port_primary`/`api_port_secondary`. `configs/` keeps only the Caddyfile.
 - `scanner_task.status` reports `state` (`running`/`ended`), `ended_by` (`status`: Burp's status message; `idle`: no counter moved for 2 minutes between two reads) and `idle_ms`.
 - `scanner_task.status` and `scanner_task.list` no longer make up values: `status` is null when Burp gives none (a crawl), not `running`, and a crawl's `request_count` is left out while Montoya reports 0.
 - On Burp 2026.11.3 a crawl ends as soon as Burp finishes it (`ended_by` `task_state`, read from Burp's task object), not 2 minutes later. The names are pinned to that build; on other builds crawls end `idle` as before (`docs/dev/burp-internals.md`).

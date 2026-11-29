@@ -11,7 +11,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** Guards what the server tells a client on initialize. The playbooks ship with the raijin CLI, not here. */
+/**
+ * Guards what the tool registry holds and what `/api/v1/info` says. The playbooks ship with the
+ * raijin CLI, not here.
+ */
 class McpServerCapabilitiesTest {
 
     @Test
@@ -20,12 +23,6 @@ class McpServerCapabilitiesTest {
         assertNotNull(caps.tools, "tools capability")
         assertNotNull(caps.resources, "resources capability")
         assertNull(caps.prompts, "the extension serves no prompts")
-    }
-
-    @Test fun `server declares no resource subscriptions or list notifications it does not send`() {
-        val caps = McpServerManager.serverCapabilities()
-        assertEquals(false, caps.resources?.subscribe, "resources are read on demand; no updates are pushed")
-        assertEquals(false, caps.resources?.listChanged, "the resource list never changes while a session is open")
     }
 
     @Test

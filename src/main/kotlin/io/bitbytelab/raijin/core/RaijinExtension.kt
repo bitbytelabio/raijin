@@ -2,20 +2,20 @@ package io.bitbytelab.raijin.core
 
 import burp.api.montoya.BurpExtension
 import burp.api.montoya.MontoyaApi
+import io.bitbytelab.raijin.bridge.BridgeFactory
+import io.bitbytelab.raijin.bridge.HttpPipelineConnectionRegistry
+import io.bitbytelab.raijin.events.EventBus
+import io.bitbytelab.raijin.state.StateManager
 import io.bitbytelab.raijin.transport.ActivityStore
 import io.bitbytelab.raijin.transport.AuditLog
 import io.bitbytelab.raijin.transport.BindHostPolicy
+import io.bitbytelab.raijin.transport.DashboardServer
+import io.bitbytelab.raijin.transport.ExchangeArchive
 import io.bitbytelab.raijin.transport.FindingsStore
 import io.bitbytelab.raijin.transport.JsonlStoreSupport
 import io.bitbytelab.raijin.transport.McpServerManager
-import io.bitbytelab.raijin.transport.DashboardServer
-import io.bitbytelab.raijin.transport.ExchangeArchive
 import io.bitbytelab.raijin.transport.PortPolicy
 import io.bitbytelab.raijin.transport.RemoteAccess
-import io.bitbytelab.raijin.events.EventBus
-import io.bitbytelab.raijin.state.StateManager
-import io.bitbytelab.raijin.bridge.BridgeFactory
-import io.bitbytelab.raijin.bridge.HttpPipelineConnectionRegistry
 import io.bitbytelab.raijin.turbo.TurboModule
 import io.bitbytelab.raijin.ui.RaijinTab
 import io.bitbytelab.raijin.ui.RaijinTheme
@@ -32,14 +32,24 @@ class RaijinExtension : BurpExtension {
 
     companion object {
         /**
-         * Stable per-project storage key for [ActivityStore] and [FindingsStore].
-         * Named projects keep their exact name for compatibility; unnamed / temporary
-         * projects disambiguate via Montoya `project().id()` so distinct sessions don't collide.
+         * Stable per-project storage key for [ActivityStore] and [FindingsStore]. Named projects
+         * keep their exact name for compatibility; unnamed / temporary projects disambiguate via
+         * Montoya `project().id()` so distinct sessions don't collide.
          */
         fun projectKey(api: MontoyaApi): String {
-            val name = try { api.project().name().orEmpty().trim() } catch (_: Exception) { "" }
+            val name =
+                try {
+                    api.project().name().orEmpty().trim()
+                } catch (_: Exception) {
+                    ""
+                }
             if (name.isNotEmpty()) return name
-            val id = try { api.project().id().orEmpty().trim() } catch (_: Exception) { "" }
+            val id =
+                try {
+                    api.project().id().orEmpty().trim()
+                } catch (_: Exception) {
+                    ""
+                }
             return if (id.isNotEmpty()) "temp-$id" else "default"
         }
     }
@@ -66,15 +76,47 @@ class RaijinExtension : BurpExtension {
         // "Address already in use". Each step is guarded independently so one failure can't block
         // the rest of the teardown.
         api.extension().registerUnloadingHandler {
-            try { if (::uiTab.isInitialized) uiTab.dispose() } catch (e: Exception) { api.logging().logToError("Raijin: uiTab dispose failed: ${e.message}") }
-            try { if (::dashboardServer.isInitialized) dashboardServer.stop() } catch (e: Exception) { api.logging().logToError("Raijin: dashboard stop failed: ${e.message}") }
-            try { if (::serverManager.isInitialized) serverManager.stop() } catch (e: Exception) { api.logging().logToError("Raijin: server stop failed: ${e.message}") }
-            try { activeBridges?.shutdown() } catch (e: Exception) { api.logging().logToError("Raijin: bridges shutdown failed: ${e.message}") }
-            try { io.bitbytelab.raijin.safety.BoundedHttp.shutdown() } catch (e: Exception) { api.logging().logToError("Raijin: BoundedHttp shutdown failed: ${e.message}") }
-            try { TurboModule.uninstall() } catch (e: Exception) { api.logging().logToError("Raijin: turbo shutdown failed: ${e.message}") }
-            try { HttpPipelineConnectionRegistry.shutdownAll() } catch (e: Exception) { api.logging().logToError("Raijin: pipeline registry shutdown failed: ${e.message}") }
-            try { eventBus.clearAll() } catch (_: Exception) {}
-            try { stateManager.cleanup() } catch (_: Exception) {}
+            try {
+                if (::uiTab.isInitialized) uiTab.dispose()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: uiTab dispose failed: ${e.message}")
+            }
+            try {
+                if (::dashboardServer.isInitialized) dashboardServer.stop()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: dashboard stop failed: ${e.message}")
+            }
+            try {
+                if (::serverManager.isInitialized) serverManager.stop()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: server stop failed: ${e.message}")
+            }
+            try {
+                activeBridges?.shutdown()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: bridges shutdown failed: ${e.message}")
+            }
+            try {
+                io.bitbytelab.raijin.safety.BoundedHttp.shutdown()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: BoundedHttp shutdown failed: ${e.message}")
+            }
+            try {
+                TurboModule.uninstall()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: turbo shutdown failed: ${e.message}")
+            }
+            try {
+                HttpPipelineConnectionRegistry.shutdownAll()
+            } catch (e: Exception) {
+                api.logging().logToError("Raijin: pipeline registry shutdown failed: ${e.message}")
+            }
+            try {
+                eventBus.clearAll()
+            } catch (_: Exception) {}
+            try {
+                stateManager.cleanup()
+            } catch (_: Exception) {}
             JsonlStoreSupport.errorSink = null
             ExchangeArchive.logging = null
             api.logging().logToOutput("Raijin: Extension unloaded")
@@ -92,21 +134,37 @@ class RaijinExtension : BurpExtension {
         try {
             val projectName = projectKey(api)
             AuditLog.project = projectName
-            // Persistence is operator-controlled (pref mcp_persist_activity, default ON — issue #8).
+            // Persistence is operator-controlled (pref mcp_persist_activity, default ON — issue
+            // #8).
             // When OFF, don't restore the saved history and don't write new entries (session-only).
             ActivityStore.enabled =
-                try { api.persistence().preferences().getBoolean("mcp_persist_activity") } catch (_: Exception) { null } ?: true
+                try {
+                    api.persistence().preferences().getBoolean("mcp_persist_activity")
+                } catch (_: Exception) {
+                    null
+                } ?: true
             if (ActivityStore.enabled) {
                 val restored = ActivityStore.load(projectName, stateManager.activityCapacity)
                 stateManager.restoreMcpActivity(restored)
-                restored.asReversed().forEach { e -> eventBus.emit("tool.called", ActivityStore.toEventData(e)) }
+                restored.asReversed().forEach { e ->
+                    eventBus.emit("tool.called", ActivityStore.toEventData(e))
+                }
                 ActivityStore.compact(ActivityStore.MAX_LINES)
-                api.logging().logToOutput("Raijin: restored ${restored.size} dashboard activity entries (project: $projectName); persistence ON → ${ActivityStore.path()}")
+                api.logging()
+                    .logToOutput(
+                        "Raijin: restored ${restored.size} dashboard activity entries (project: $projectName); persistence ON → ${ActivityStore.path()}",
+                    )
             } else {
-                api.logging().logToOutput("Raijin: MCP activity persistence is OFF (session only) — toggle it on the MCP Activity tab")
+                api.logging()
+                    .logToOutput(
+                        "Raijin: MCP activity persistence is OFF (session only) — toggle it on the MCP Activity tab",
+                    )
             }
-            // Listener is always registered; ActivityStore.append() no-ops while persistence is OFF.
-            stateManager.mcpActivityListeners.add { entry -> ActivityStore.append(entry, projectName) }
+            // Listener is always registered; ActivityStore.append() no-ops while persistence is
+            // OFF.
+            stateManager.mcpActivityListeners.add { entry ->
+                ActivityStore.append(entry, projectName)
+            }
         } catch (e: Exception) {
             api.logging().logToError("Raijin: activity restore failed: ${e.message}")
         }
@@ -121,20 +179,23 @@ class RaijinExtension : BurpExtension {
             val restoredFindings = FindingsStore.load(projectName)
             if (restoredFindings.isNotEmpty()) stateManager.restoreFindings(restoredFindings)
             stateManager.findingsListeners.add { f -> FindingsStore.append(f, projectName) }
-            // Remove by id on disk: an in-flight listener must never snapshot state cleared by unload.
+            // Remove by id on disk: an in-flight listener must never snapshot state cleared by
+            // unload.
             stateManager.findingsRemoveListeners.add { id ->
                 FindingsStore.remove(projectName, id)
             }
-            api.logging().logToOutput(
-                "Raijin: restored ${restoredFindings.size} agent finding(s) (project: ${projectName.ifEmpty { "default" }}); store → ${FindingsStore.path()}"
-            )
+            api.logging()
+                .logToOutput(
+                    "Raijin: restored ${restoredFindings.size} agent finding(s) (project: ${projectName.ifEmpty { "default" }}); store → ${FindingsStore.path()}",
+                )
         } catch (e: Exception) {
             api.logging().logToError("Raijin: findings restore failed: ${e.message}")
         }
 
         // On loopback MCP clients connect with the URL alone: browser-borne attacks are stopped by
         // the Host/Origin checks in SecurityConfig. A non-loopback bind (operator opt-in, see
-        // BindHostPolicy) or mcp_require_auth adds the bearer token and the allowlists (RemoteAccess).
+        // BindHostPolicy) or mcp_require_auth adds the bearer token and the allowlists
+        // (RemoteAccess).
         val prefs = api.persistence().preferences()
 
         // Configurable bind host (GitHub issue #4). The requested host comes from a JVM system
@@ -143,11 +204,17 @@ class RaijinExtension : BurpExtension {
         // the network, so it is only honored when the operator has explicitly opted in
         // (mcp_allow_remote_bind / -Draijin.allowRemoteBind). Otherwise it is refused and
         // downgraded back to loopback. See BindHostPolicy.
-        val requestedHost = System.getProperty(ServerSettings.PROP_BIND_HOST)?.trim()?.ifEmpty { null }
-            ?: prefs.getString(ServerSettings.PREF_BIND_HOST)?.trim()?.ifEmpty { null }
-            ?: "127.0.0.1"
-        val allowRemoteBind = System.getProperty(ServerSettings.PROP_ALLOW_REMOTE_BIND)?.toBooleanStrictOrNull()
-            ?: (try { prefs.getBoolean(ServerSettings.PREF_ALLOW_REMOTE_BIND) } catch (_: Exception) { null } ?: false)
+        val requestedHost =
+            System.getProperty(ServerSettings.PROP_BIND_HOST)?.trim()?.ifEmpty { null }
+                ?: prefs.getString(ServerSettings.PREF_BIND_HOST)?.trim()?.ifEmpty { null }
+                ?: "127.0.0.1"
+        val allowRemoteBind =
+            System.getProperty(ServerSettings.PROP_ALLOW_REMOTE_BIND)?.toBooleanStrictOrNull()
+                ?: (try {
+                    prefs.getBoolean(ServerSettings.PREF_ALLOW_REMOTE_BIND)
+                } catch (_: Exception) {
+                    null
+                } ?: false)
         val bindDecision = BindHostPolicy.resolve(requestedHost, allowRemoteBind)
         val bindHost = bindDecision.effectiveHost
 
@@ -155,7 +222,8 @@ class RaijinExtension : BurpExtension {
         logRemoteAccess(applyRemoteAccess(bindDecision.exposed))
 
         // Create all bridge instances via factory
-        val bridges = BridgeFactory.createAll(api, eventBus, stateManager).also { activeBridges = it }
+        val bridges =
+            BridgeFactory.createAll(api, eventBus, stateManager).also { activeBridges = it }
 
         // Initialize the MCP + dashboard servers. From here on a socket may be bound, so if ANY
         // later init step throws we must stop them (see the early unload handler above) — otherwise
@@ -164,67 +232,104 @@ class RaijinExtension : BurpExtension {
         // Configurable ports, resolved on the same ladder as the bind host (system property, then
         // preference, then default). PortSwigger's own "MCP Server" extension also defaults to
         // 9876, so an operator running both needs a way out of the clash. See PortPolicy.
-        fun port(sysProp: String, prefKey: String, default: Int): Int = PortPolicy.resolve(
-            System.getProperty(sysProp),
-            try { prefs.getString(prefKey) } catch (_: Exception) { null },
-            default
-        )
+        fun port(sysProp: String, prefKey: String, default: Int): Int =
+            PortPolicy.resolve(
+                System.getProperty(sysProp),
+                try {
+                    prefs.getString(prefKey)
+                } catch (_: Exception) {
+                    null
+                },
+                default,
+            )
         // Two listeners configured on one port would leave one of them unable to bind; move it.
-        val ports = PortPolicy.resolveDistinct(
-            port("raijin.ssePort", PortPolicy.PREF_SSE_PORT, PortPolicy.DEFAULT_SSE),
-            port("raijin.httpPort", PortPolicy.PREF_HTTP_PORT, PortPolicy.DEFAULT_HTTP),
-            port("raijin.dashboardPort", PortPolicy.PREF_DASHBOARD_PORT, PortPolicy.DEFAULT_DASHBOARD)
-        )
+        val ports =
+            PortPolicy.resolveDistinct(
+                port("raijin.ssePort", PortPolicy.PREF_SSE_PORT, PortPolicy.DEFAULT_SSE),
+                port("raijin.httpPort", PortPolicy.PREF_HTTP_PORT, PortPolicy.DEFAULT_HTTP),
+                port(
+                    "raijin.dashboardPort",
+                    PortPolicy.PREF_DASHBOARD_PORT,
+                    PortPolicy.DEFAULT_DASHBOARD,
+                ),
+            )
         ports.messages.forEach { msg -> api.logging().logToError(msg) }
         val ssePort = ports.ssePort
         val httpPort = ports.httpPort
         val dashboardPort = ports.dashboardPort
         ConnectionInfo.publish(ConnectionInfo.Endpoints(bindHost, ssePort, httpPort, dashboardPort))
 
-        serverManager = McpServerManager(
-            bridges = bridges,
-            eventBus = eventBus,
-            stateManager = stateManager,
-            bindHost = bindHost,
-            ssePort = ssePort,
-            httpPort = httpPort,
-            logging = api.logging()
-        )
-        dashboardServer = DashboardServer(
-            bridges, eventBus, stateManager, bindHost, dashboardPort, api.logging(),
-            primaryMcpPort = ssePort, secondaryMcpPort = httpPort
-        )
+        serverManager =
+            McpServerManager(
+                bridges = bridges,
+                eventBus = eventBus,
+                stateManager = stateManager,
+                bindHost = bindHost,
+                primaryPort = ssePort,
+                secondaryPort = httpPort,
+                logging = api.logging(),
+            )
+        dashboardServer =
+            DashboardServer(
+                bridges,
+                eventBus,
+                stateManager,
+                bindHost,
+                dashboardPort,
+                api.logging(),
+                primaryMcpPort = ssePort,
+                secondaryMcpPort = httpPort,
+            )
         try {
             serverManager.start()
             dashboardServer.start()
 
-            // Register Burp Suite event handlers for proxy, scanner, scope, websocket, and HTTP traffic
+            // Register Burp Suite event handlers for proxy, scanner, scope, websocket, and HTTP
+            // traffic
             registerBurpHandlers(bridges)
 
-            // Initialize and register the UI tab; a headless Burp (raijin CLI default) has no Swing to build it on
+            // Initialize and register the UI tab; a headless Burp (raijin CLI default) has no Swing
+            // to build it on
             if (!java.awt.GraphicsEnvironment.isHeadless()) {
-                uiTab = RaijinTab(api, serverManager, eventBus, stateManager, bridges, bindHost, ::rebindServers)
+                uiTab =
+                    RaijinTab(
+                        api,
+                        serverManager,
+                        eventBus,
+                        stateManager,
+                        bridges,
+                        bindHost,
+                        ::rebindServers,
+                    )
                 api.userInterface().registerSuiteTab("Raijin", uiTab.getComponent())
             }
         } catch (t: Throwable) {
-            api.logging().logToError(
-                "Raijin: initialization failed after the servers started — stopping them so " +
-                    "the ports are released (avoids orphaned listeners): ${t.message}"
-            )
-            try { dashboardServer.stop() } catch (_: Exception) {}
-            try { serverManager.stop() } catch (_: Exception) {}
+            api.logging()
+                .logToError(
+                    "Raijin: initialization failed after the servers started — stopping them so " +
+                        "the ports are released (avoids orphaned listeners): ${t.message}",
+                )
+            try {
+                dashboardServer.stop()
+            } catch (_: Exception) {}
+            try {
+                serverManager.stop()
+            } catch (_: Exception) {}
             throw t
         }
 
         // Single startup banner with REAL counts. systemLog() writes Burp's output log with or
         // without the tab, so one channel covers both surfaces.
-        val (toolCount, resourceCount, promptCount) = serverManager.registeredCounts()
+        val (toolCount, resourceCount) = serverManager.registeredCounts()
         systemLog("INFO", "Raijin v${BuildInfo.VERSION} started")
-        systemLog("INFO", "MCP (primary):   ${ConnectionInfo.mcpUrl(ssePort, bindHost)}")
-        systemLog("INFO", "MCP (secondary): ${ConnectionInfo.mcpUrl(httpPort, bindHost)}")
-        systemLog("INFO", "Dashboard:                 ${ConnectionInfo.dashboardUrlForHost(bindHost)}")
-        systemLog("INFO", "Tools: $toolCount  |  MCP Resources: $resourceCount  |  MCP Prompts: $promptCount")
-        api.logging().raiseInfoEvent("Raijin v${BuildInfo.VERSION} started on $bindHost (SSE $ssePort/$httpPort, dashboard $dashboardPort)")
+        systemLog("INFO", "Tool API (primary):   ${ConnectionInfo.apiUrl(ssePort, bindHost)}")
+        systemLog("INFO", "Tool API (secondary): ${ConnectionInfo.apiUrl(httpPort, bindHost)}")
+        systemLog("INFO", "Dashboard:            ${ConnectionInfo.dashboardUrlForHost(bindHost)}")
+        systemLog("INFO", "Tools: $toolCount  |  Resources: $resourceCount")
+        api.logging()
+            .raiseInfoEvent(
+                "Raijin v${BuildInfo.VERSION} started on $bindHost (tool API $ssePort/$httpPort, dashboard $dashboardPort)",
+            )
 
         // Surface the bind-host gate decision. A refused (downgraded) request and — especially —
         // an honored network exposure are security-relevant, so warn loudly and leave a durable
@@ -243,12 +348,18 @@ class RaijinExtension : BurpExtension {
             AuditLog.record(
                 toolName = "server.remote_bind",
                 timestampIso = java.time.Instant.now().toString(),
-                durationMs = 0, isError = false, args = null,
-                url = "", host = bindHost, method = "", statusCode = 0
+                durationMs = 0,
+                isError = false,
+                args = null,
+                url = "",
+                host = bindHost,
+                method = "",
+                statusCode = 0,
             )
         }
 
-        if (::uiTab.isInitialized) uiTab.log("INFO", "System", "Ready-to-paste MCP client config: Raijin -> Server tab.")
+        if (::uiTab.isInitialized)
+            uiTab.log("INFO", "System", "Ready-to-paste MCP client config: Raijin -> Server tab.")
     }
 
     /**
@@ -261,26 +372,31 @@ class RaijinExtension : BurpExtension {
     private fun rebindServers(requestedHost: String, allowRemoteBind: Boolean): RebindOutcome {
         val d = BindHostPolicy.resolve(requestedHost, allowRemoteBind)
         val access = RemoteAccess.resolveFromPreferences(api.persistence().preferences(), d.exposed)
-        // A listener answers until it has stopped. The stricter settings hold while the three move: the new
+        // A listener answers until it has stopped. The stricter settings hold while the three move:
+        // the new
         // ones before an exposed bind opens, the old ones until an exposed bind has closed.
-        RemoteAccess.install(RemoteAccess.duringRebind(RemoteAccess.current, access.config, d.exposed))
+        RemoteAccess.install(
+            RemoteAccess.duringRebind(RemoteAccess.current, access.config, d.exposed),
+        )
         val previousEndpoints = ConnectionInfo.endpoints
-        val boundOk = try {
-            val ok = serverManager.rebind(d.effectiveHost)
-            dashboardServer.rebind(d.effectiveHost)
-            if (ok) {
-                ConnectionInfo.publish(previousEndpoints.copy(host = d.effectiveHost))
+        val boundOk =
+            try {
+                val ok = serverManager.rebind(d.effectiveHost)
+                dashboardServer.rebind(d.effectiveHost)
+                if (ok) {
+                    ConnectionInfo.publish(previousEndpoints.copy(host = d.effectiveHost))
+                }
+                // Every old listener has stopped: the settings for the new bind apply from here on.
+                RemoteAccess.install(access.config, d.exposed)
+                ok
+            } catch (e: Exception) {
+                ConnectionInfo.publish(previousEndpoints)
+                api.logging()
+                    .logToError(
+                        "Raijin: live rebind to ${d.effectiveHost} failed: ${e.message}; the stricter access settings stay in force",
+                    )
+                false
             }
-            // Every old listener has stopped: the settings for the new bind apply from here on.
-            RemoteAccess.install(access.config, d.exposed)
-            ok
-        } catch (e: Exception) {
-            ConnectionInfo.publish(previousEndpoints)
-            api.logging().logToError(
-                "Raijin: live rebind to ${d.effectiveHost} failed: ${e.message}; the stricter access settings stay in force"
-            )
-            false
-        }
         logRemoteAccess(remoteAccessLines(access, d.exposed))
         if (d.downgraded) {
             api.logging().logToOutput("Raijin: ⚠ ${d.message}")
@@ -290,13 +406,19 @@ class RaijinExtension : BurpExtension {
             AuditLog.record(
                 toolName = "server.remote_bind",
                 timestampIso = java.time.Instant.now().toString(),
-                durationMs = 0, isError = false, args = null,
-                url = "", host = d.effectiveHost, method = "", statusCode = 0
+                durationMs = 0,
+                isError = false,
+                args = null,
+                url = "",
+                host = d.effectiveHost,
+                method = "",
+                statusCode = 0,
             )
         }
-        api.logging().logToOutput(
-            "Raijin: live rebind to ${d.effectiveHost} — ${if (boundOk) "listening" else "NOT listening (check for a bind error)"}"
-        )
+        api.logging()
+            .logToOutput(
+                "Raijin: live rebind to ${d.effectiveHost} — ${if (boundOk) "listening" else "NOT listening (check for a bind error)"}",
+            )
         return RebindOutcome(d.effectiveHost, d.exposed, d.downgraded, boundOk, d.message)
     }
 
@@ -306,23 +428,41 @@ class RaijinExtension : BurpExtension {
      * log; none of them contains the token.
      */
     private fun applyRemoteAccess(exposed: Boolean): List<Pair<String, String>> =
-        remoteAccessLines(RemoteAccess.applyFromPreferences(api.persistence().preferences(), exposed), exposed)
+        remoteAccessLines(
+            RemoteAccess.applyFromPreferences(api.persistence().preferences(), exposed),
+            exposed,
+        )
 
-    /** (level, message) lines describing [resolved] for a bind that is [exposed]; none of them contains the token. */
-    private fun remoteAccessLines(resolved: RemoteAccess.Resolved, exposed: Boolean): List<Pair<String, String>> {
+    /**
+     * (level, message) lines describing [resolved] for a bind that is [exposed]; none of them
+     * contains the token.
+     */
+    private fun remoteAccessLines(
+        resolved: RemoteAccess.Resolved,
+        exposed: Boolean,
+    ): List<Pair<String, String>> {
         val config = resolved.config
         val lines = mutableListOf<Pair<String, String>>()
         if (config.authRequired) {
-            val reason = if (exposed) "the listeners bind a non-loopback address" else "${RemoteAccess.PREF_REQUIRE_AUTH} is on"
-            lines += "INFO" to "Remote access: a bearer token is required ($reason). Clients send " +
-                "'Authorization: Bearer <token>'; the token is on the Raijin Server tab (preference " +
-                "${RemoteAccess.PREF_AUTH_TOKEN})" + if (resolved.generatedToken) ", newly generated and saved." else "."
+            val reason =
+                if (exposed) "the listeners bind a non-loopback address"
+                else "${RemoteAccess.PREF_REQUIRE_AUTH} is on"
+            lines +=
+                "INFO" to
+                    "Remote access: a bearer token is required ($reason). Clients send " +
+                        "'Authorization: Bearer <token>'; the token is on the Raijin Server tab (preference " +
+                        "${RemoteAccess.PREF_AUTH_TOKEN})" +
+                        if (resolved.generatedToken) ", newly generated and saved." else "."
         }
         if (config.allowedIps.isNotEmpty()) {
-            lines += "INFO" to "Remote access: source IP allowlist ${config.allowedIps.joinToString(", ")} (loopback always allowed)."
+            lines +=
+                "INFO" to
+                    "Remote access: source IP allowlist ${config.allowedIps.joinToString(", ")} (loopback always allowed)."
         }
         if (config.allowedHosts.isNotEmpty()) {
-            lines += "INFO" to "Remote access: extra allowed hosts ${config.allowedHosts.joinToString(", ")}."
+            lines +=
+                "INFO" to
+                    "Remote access: extra allowed hosts ${config.allowedHosts.joinToString(", ")}."
         }
         RemoteAccess.warnings(config, exposed).forEach { lines += "WARN" to "Remote access: $it" }
         return lines
@@ -332,10 +472,17 @@ class RaijinExtension : BurpExtension {
         lines.forEach { (level, message) -> systemLog(level, message) }
     }
 
-    /** System line to the Raijin tab (which also writes Burp's output log), or to Burp's output log alone when there is no tab (headless). */
+    /**
+     * System line to the Raijin tab (which also writes Burp's output log), or to Burp's output log
+     * alone when there is no tab (headless).
+     */
     private fun systemLog(level: String, message: String) {
         if (::uiTab.isInitialized) uiTab.log(level, "System", message)
-        else api.logging().logToOutput(if (level == "WARN") "Raijin [WARN/System]: $message" else "Raijin: $message")
+        else
+            api.logging()
+                .logToOutput(
+                    if (level == "WARN") "Raijin [WARN/System]: $message" else "Raijin: $message",
+                )
     }
 
     private fun registerBurpHandlers(bridges: BridgeFactory.Bridges) {
@@ -347,18 +494,20 @@ class RaijinExtension : BurpExtension {
         try {
             api.scanner().registerAuditIssueHandler(bridges.scanner.createIssueHandler())
         } catch (e: Exception) {
-            api.logging().logToOutput(
-                "Raijin: Scanner handler not available (Community Edition?)"
-            )
+            api.logging()
+                .logToOutput(
+                    "Raijin: Scanner handler not available (Community Edition?)",
+                )
         }
 
         // Register scope change handler for live scope tracking
         api.scope().registerScopeChangeHandler(bridges.scope.createScopeChangeHandler())
 
         // Register WebSocket creation handler
-        api.websockets().registerWebSocketCreatedHandler(
-            bridges.websocket.createWebSocketHandler()
-        )
+        api.websockets()
+            .registerWebSocketCreatedHandler(
+                bridges.websocket.createWebSocketHandler(),
+            )
 
         // Register global HTTP handler for traffic interception rules
         api.http().registerHttpHandler(bridges.http.createGlobalHttpHandler())

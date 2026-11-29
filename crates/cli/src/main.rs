@@ -269,7 +269,7 @@ async fn run(cli: Cli) -> Result<()> {
             } else {
                 println!(
                     "{:<16} {:<9} {:<9} {:>7}  {:<32} {:<16} LOG",
-                    "PROJECT", "STATE", "MODE", "PID", "MCP", "PROXY"
+                    "PROJECT", "STATE", "MODE", "PID", "API", "PROXY"
                 );
                 for s in &all {
                     println!(
@@ -278,7 +278,7 @@ async fn run(cli: Cli) -> Result<()> {
                         json_str(&s.state),
                         s.mode.map_or_default(|m| m.to_string()),
                         s.pid.map_or_default(|p| p.to_string()),
-                        s.mcp_url.clone().unwrap_or_default(),
+                        s.api_url.clone().unwrap_or_default(),
                         s.proxy.clone().unwrap_or_default(),
                         s.log.as_ref().map_or_default(|l| l.display().to_string())
                     );
@@ -398,8 +398,8 @@ fn print_status(s: &instance::Status) {
     if let Some(pid) = s.pid {
         println!("pid:     {pid}");
     }
-    if let Some(url) = &s.mcp_url {
-        println!("mcp:     {url}");
+    if let Some(url) = &s.api_url {
+        println!("api:     {url}");
     }
     if let Some(proxy) = &s.proxy {
         println!("proxy:   {proxy}");

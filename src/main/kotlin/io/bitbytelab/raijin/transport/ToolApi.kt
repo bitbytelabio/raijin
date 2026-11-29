@@ -56,8 +56,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Plain JSON tool API on the MCP listeners, for the `raijin` CLI: list the tools and call one
- * without an MCP session. [installLocalhostSecurity] guards it like `/mcp`.
+ * Plain JSON tool API on both listeners: the only contract between the `raijin` CLI and the
+ * extension. It lists the tools and resources of the in-process registry (an MCP SDK [Server]) and
+ * calls their handlers directly, with no MCP session. [installLocalhostSecurity] guards it.
  *
  * - `GET /api/v1/info` → `{"name","version","api","instructions"}`
  * - `GET /api/v1/tools` → `{"tools":[Tool...]}` (MCP `Tool` JSON)
@@ -260,8 +261,7 @@ internal fun unknownTool(
 /**
  * [result] in the `run` form the `raijin` CLI takes: an error envelope (one JSON object with a
  * string `code`) gets its `example` and `retry` as `{"do":"tool[.action]", ...}` calls and a `see`
- * pointing at the tool's guide topic. Any other result is returned as is; MCP `/mcp` callers never
- * see this form.
+ * pointing at the tool's guide topic. Any other result is returned as is.
  */
 internal fun runForm(result: CallToolResult, tool: String, action: String?): CallToolResult {
     if (result.isError != true) return result

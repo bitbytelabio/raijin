@@ -57,8 +57,8 @@ impl Instance {
         )
     }
 
-    pub fn mcp_url(&self) -> String {
-        mcp_url(self.ports.mcp)
+    pub fn api_url(&self) -> String {
+        api_url(self.ports.mcp)
     }
 
     fn mark_stopped(&mut self, target: &Target) -> Result<()> {
@@ -68,8 +68,9 @@ impl Instance {
     }
 }
 
-pub fn mcp_url(port: u16) -> String {
-    format!("http://127.0.0.1:{port}/mcp")
+/// The JSON tool API of the Raijin listener on `port`: the CLI's only way into the extension.
+pub fn api_url(port: u16) -> String {
+    format!("http://127.0.0.1:{port}/api/v1")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -158,7 +159,7 @@ pub struct Status {
     pub state: State,
     pub mode: Option<Mode>,
     pub pid: Option<u32>,
-    pub mcp_url: Option<String>,
+    pub api_url: Option<String>,
     pub proxy: Option<String>,
     pub log: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -174,7 +175,7 @@ pub async fn status(target: &Target, project: &str, client: &reqwest::Client) ->
             state: State::Stopped,
             mode: None,
             pid: None,
-            mcp_url: None,
+            api_url: None,
             proxy: None,
             log: None,
             version: None,
@@ -202,7 +203,7 @@ pub async fn status(target: &Target, project: &str, client: &reqwest::Client) ->
         state,
         mode: Some(instance.mode),
         pid: instance.pid,
-        mcp_url: live.then(|| instance.mcp_url()),
+        api_url: live.then(|| instance.api_url()),
         proxy: live.then(|| format!("127.0.0.1:{}", instance.ports.proxy)),
         log: Some(instance.log),
         version,

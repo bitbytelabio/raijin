@@ -11,8 +11,8 @@ trust boundary and the operator controls.
 
 | Listener | Default port | Serves | Port setting |
 |---|---|---|---|
-| MCP primary | `9876` | Streamable HTTP at `/mcp`; legacy SSE at `/` (GET) with its back-channel `POST /?sessionId=…` | `mcp_sse_port` / `-Draijin.ssePort` |
-| MCP secondary | `9877` | the same as primary | `mcp_http_port` / `-Draijin.httpPort` |
+| Tool API primary | `9876` | the JSON tool API at `/api/v1`, the only contract between the `raijin` CLI and the extension (no MCP endpoint: agents connect to `raijin mcp`) | `mcp_sse_port` / `-Draijin.ssePort` |
+| Tool API secondary | `9877` | the same as primary | `mcp_http_port` / `-Draijin.httpPort` |
 | Dashboard | `9878` | `/`, `/events` (SSE), `/api/*` | `mcp_dashboard_port` / `-Draijin.dashboardPort` |
 
 All three install the same checks (`transport/SecurityConfig.kt`, `installLocalhostSecurity`), so
@@ -22,8 +22,8 @@ never to a port another listener is configured for; the log names the preference
 
 ## Default: loopback, no token
 
-Out of the box the listeners bind `127.0.0.1` and need **no token**: an MCP client connects with
-the URL alone (`http://127.0.0.1:9876/mcp`). Loopback is not a trust boundary against a web page (a
+Out of the box the listeners bind `127.0.0.1` and need **no token**: the CLI connects with the URL
+alone (`http://127.0.0.1:9876/api/v1`). Loopback is not a trust boundary against a web page (a
 page you visit can send requests to localhost, and DNS rebinding can make the answers readable
 cross-origin), so two controls always apply:
 
@@ -38,8 +38,8 @@ Any local process can still call the server. That is the loopback threat model: 
 
 ## Remote / VM mode
 
-Use this when Burp runs in a VM, on a VPS or on another LAN host and the MCP client runs
-elsewhere. Remote mode adds three controls, all read on every request (a change applies to the
+Use this when Burp runs in a VM, on a VPS or on another LAN host and the `raijin` CLI (with its
+`raijin mcp` for the agent) runs elsewhere, set up with `[remote] url` in its `raijin.toml`. Remote mode adds three controls, all read on every request (a change applies to the
 next request, without restarting the listeners):
 
 | Setting | Burp preference | JVM property | Default |
@@ -57,14 +57,14 @@ The Server tab's remote-access controls edit these preferences: a bind-host pick
 machine's interfaces, **Require Auth Token** (forced on for a non-loopback host), the token with
 Show/Hide, Regenerate and Copy Token, and the Allowed IPs/CIDR and Allowed Hosts fields. Fields a
 `-Draijin.*` property overrides are greyed out. **Save & Rebind Now** saves them and applies them
-without reloading the extension; **Copy MCP Config**, **Copy Command** and the dashboard
-**Copy Link** include the token only while the listeners require it.
+without reloading the extension; **Copy raijin.toml** adds `token_env`, and **Copy export** and the
+dashboard **Copy Link** carry the token, only while the listeners require it.
 
 A rebind (**Save & Rebind Now**, or a reload with new settings) never leaves a listener less
 protected than it was. A listener keeps answering until it has stopped, so while the three move the
 stricter settings apply: moving to an exposed address installs the new token and allowlists before
 any exposed listener opens, and moving back to loopback keeps the old token until every exposed
-listener has closed. The resolved settings are installed only after the MCP and dashboard listeners
+listener has closed. The resolved settings are installed only after the tool API and dashboard listeners
 have rebound; if a rebind fails, the stricter settings stay.
 
 ### Binding to a network interface
@@ -85,9 +85,8 @@ opt-in `mcp_allow_remote_bind=true`; without it the request is refused and the l
   to the `mcp_auth_token` preference so it survives reloads. `-Draijin.authToken` overrides it and
   is never written to the preferences. The Server tab shows, copies and regenerates it. Raijin
   never prints the token in its logs; the startup log says where to find it.
-- Clients send `Authorization: Bearer <token>` on every request (Claude Code, Cursor, Codex and omp
-  accept a `headers` entry; the Server tab's **Copy MCP Config** includes it). The comparison is
-  constant-time over SHA-256 digests.
+- The CLI sends `Authorization: Bearer <token>` on every request, read from the variable
+  `[remote] token_env` names. The comparison is constant-time over SHA-256 digests.
 - A missing or wrong token gets `401` with `WWW-Authenticate: Bearer`. A CORS preflight passes
   without it (browsers never attach credentials to one) only when the CORS plugin answers it before
   any route runs: `OPTIONS` with `Access-Control-Request-Method` and exactly one well-formed `Origin`
@@ -101,9 +100,8 @@ opt-in `mcp_allow_remote_bind=true`; without it the request is refused and the l
   and the cookie reaching another service on the same machine (a lab app on `:8080`) or another
   Raijin listener is refused there. It expires after 12 hours (`Max-Age`); visit the `?token=` link
   again after that. A leaked cookie still works on its own listener until the token changes.
-- **URL-only MCP clients**: a Streamable HTTP client can use `http://<host>:9876/mcp?token=<token>`,
-  because every request goes to that URL. The legacy SSE transport cannot: its back-channel is the
-  relative reference `?sessionId=…`, which drops the query, so legacy SSE clients must send the header.
+- **The CLI** sends the header: `[remote] token_env` in `raijin.toml` names the variable holding the
+  token (the Server tab's **Copy export** gives `export RAIJIN_TOKEN=…`).
 - Regenerating the token (or changing `mcp_auth_token`) invalidates the old token and every cookie
   derived from it on the next request.
 
@@ -143,7 +141,7 @@ Prefer the options that keep Raijin on loopback.
 ssh -N -L 9877:127.0.0.1:9877 -L 9878:127.0.0.1:9878 user@burp-vm
 ```
 
-The client on your machine uses `http://127.0.0.1:9877/mcp` and the dashboard at
+The CLI on your machine uses `[remote] url = "http://127.0.0.1:9877"` and the dashboard at
 `http://127.0.0.1:9878`. Raijin stays on loopback without a token; SSH authenticates you. Keep the
 same port number on both ends: the `Host` header carries the local port, and Raijin only knows its
 own. If you must forward to another local port (`-L 19877:127.0.0.1:9877`), add
@@ -155,8 +153,8 @@ Bind to the VPN address only, never `0.0.0.0`:
 
 - `mcp_bind_host=100.101.102.103` (the VM's tailnet IP) and `mcp_allow_remote_bind=true`;
 - `mcp_allowed_ips=100.64.0.0/10` (the tailnet range), or just your client's tailnet IP;
-- `mcp_allowed_hosts=burp-vm.tailnet.ts.net` if the client uses the MagicDNS name;
-- the client sends the bearer token from the Server tab.
+- `mcp_allowed_hosts=burp-vm.tailnet.ts.net` if the CLI uses the MagicDNS name;
+- the CLI sends the bearer token from the Server tab (`[remote] token_env`).
 
 The same applies to a host-only VM network: bind the VM's host-only address (VirtualBox default
 `192.168.56.x`) and allow only the host (`192.168.56.1`).
@@ -170,11 +168,11 @@ Caddy checks the Host instead: every site address names its hosts, and a request
 never reaches Raijin. Never proxy from a host-less address such as `http://:9902`; it accepts every
 Host, so a rebound page in your browser could read the dashboard's proxy history through Caddy.
 
-- **Profile A**, a local streaming proxy: `http://127.0.0.1:9900, http://localhost:9900` (and 9901,
+- **Profile A**, a local proxy: `http://127.0.0.1:9900, http://localhost:9900` (and 9901,
   9902) bound to `127.0.0.1`; a host-less catch-all on the same ports answers every other Host with
   `403 invalid Host header`.
 - **Profile B**, Burp in a VM (commented out until you fill it in): Caddy on the VM address with
-  HTTPS from Caddy's internal CA (`tls internal`), a bearer check at Caddy for MCP that refuses
+  HTTPS from Caddy's internal CA (`tls internal`), a bearer check at Caddy for the tool API that refuses
   everything while `RAIJIN_TOKEN` is unset, and basic auth for the dashboard. Raijin sees Caddy as a
   loopback peer, so source allowlisting belongs in Caddy or the firewall. Using Raijin's token as
   Caddy's `RAIJIN_TOKEN` lets you also enable `mcp_require_auth`, so both layers check the same header.

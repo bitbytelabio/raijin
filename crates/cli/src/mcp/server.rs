@@ -2169,7 +2169,7 @@ impl Core {
             .filter(|s| s.state == instance::State::Running)
             .collect();
         let pick =
-            |s: &instance::Status| s.mcp_url.clone().map(|url| Endpoint { url, token: None });
+            |s: &instance::Status| s.api_url.clone().map(|url| Endpoint { url, token: None });
         if let Some(project) = project {
             return running
                 .iter()
@@ -3123,7 +3123,7 @@ impl Core {
             (None, Some(target)) => match instance::status_all(target).await {
                 Ok(all) if !all.is_empty() => all
                     .iter()
-                    .map(|s| match &s.mcp_url {
+                    .map(|s| match &s.api_url {
                         Some(url) => format!("{} {} {url}", s.project, state_name(s.state)),
                         None => format!("{} {}", s.project, state_name(s.state)),
                     })
