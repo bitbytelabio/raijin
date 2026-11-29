@@ -835,7 +835,7 @@ pub fn diff(conn: &Connection, p: &DiffParams) -> Result<Value> {
     let host_like = format!("%{}%", p.host.as_deref().unwrap_or(""));
     let mode = p.mode.ok_or_else(|| {
         refused(
-            "graph_diff needs 'mode': identity (a against b) or time (since since_ms)",
+            "needs 'mode': identity (a against b) or time (since since_ms)",
             "mode",
             vec!["identity".to_owned(), "time".to_owned()],
         )
@@ -878,7 +878,7 @@ fn diff_identity(conn: &Connection, p: &DiffParams, host_like: &str) -> Result<V
             (true, false) => "only_b",
             _ if success(&sb) && denied_only(&sa) => "b_success_where_a_denied",
             _ if success(&sa) && denied_only(&sb) => "a_success_where_b_denied",
-            _ if sa != sb => "differs",
+            _ if outcomes(&sa) != outcomes(&sb) => "differs",
             _ => continue,
         };
         rows.push(json!({"host": host, "template": template, "method": method, "a_statuses": sa, "b_statuses": sb, "signal": signal}));
@@ -889,6 +889,15 @@ fn diff_identity(conn: &Connection, p: &DiffParams, host_like: &str) -> Result<V
         _ => 2,
     });
     Ok(rows)
+}
+
+/// Status classes, with 304 counted as success: a browser's cached 304 against a 200 is no
+/// access difference.
+fn outcomes(statuses: &BTreeSet<u16>) -> BTreeSet<u16> {
+    statuses
+        .iter()
+        .map(|s| if *s == 304 { 2 } else { s / 100 })
+        .collect()
 }
 
 /// Endpoints first requested, or answering differently, since `since_ms`.

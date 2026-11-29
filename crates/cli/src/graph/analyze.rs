@@ -31,18 +31,25 @@ pub fn analyze(
         .response_sha256
         .map_or_else(|| Sha256::digest(body).to_vec(), |s| s.to_vec());
     let url = url_key(&cap.url).to_owned();
-    let done: bool = conn
-        .query_row("SELECT 1 FROM analyzed WHERE sha256=?1", [&sha], |_| Ok(()))
-        .optional()?
-        .is_some();
-    if done {
-        // The same content at another URL still gets its artifact.
-        store::artifact_id(conn, kind, &url, Some(&sha))?;
-        return Ok(kind == "script");
-    }
     let Ok(base) = url::Url::parse(&url) else {
         return Ok(false);
     };
+    // Relative URLs resolve against the origin, so the same content on another origin
+    // declares other endpoints and is analyzed again.
+    let origin = base.origin().ascii_serialization();
+    let done: bool = conn
+        .query_row(
+            "SELECT 1 FROM analyzed WHERE sha256=?1 AND origin=?2",
+            params![sha, origin],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some();
+    if done {
+        // The same content at another URL of this origin still gets its artifact.
+        store::artifact_id(conn, kind, &url, Some(&sha))?;
+        return Ok(kind == "script");
+    }
     let fallback = match kind {
         "script" => {
             let text = String::from_utf8_lossy(body);
@@ -97,8 +104,8 @@ pub fn analyze(
         }
     };
     conn.execute(
-        "INSERT OR IGNORE INTO analyzed(sha256, kind, fallback) VALUES(?1, ?2, ?3)",
-        params![sha, kind, fallback],
+        "INSERT OR IGNORE INTO analyzed(sha256, origin, kind, fallback) VALUES(?1, ?2, ?3, ?4)",
+        params![sha, origin, kind, fallback],
     )?;
     Ok(kind == "script")
 }
@@ -686,6 +693,47 @@ mod tests {
         assert_eq!(resolve(&base, "users", false), None);
         assert_eq!(resolve(&base, "{url}", true), None);
         assert_eq!(resolve(&base, "https://{host}/x", false), None);
+    }
+
+    #[test]
+    fn the_same_script_on_another_origin_declares_its_endpoints_there() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let store = store::Store::open(&dir.path().join("g.sqlite")).expect("store");
+        let body = b"fetch('/api/orders', {method: 'POST'});";
+        let mut report = SyncReport::default();
+        let mut notes = Vec::new();
+        for origin in ["http://127.0.0.1:3000", "http://192.168.1.7:3000"] {
+            let cap = Capture {
+                origin_ref: "t:1".to_owned(),
+                source: crate::graph::capture::Source::Offline,
+                tool: "PROXY".to_owned(),
+                time_ms: Some(1),
+                url: format!("{origin}/main.js"),
+                method: "GET".to_owned(),
+                request: Vec::new(),
+                status: Some(200),
+                mime: Some("SCRIPT".to_owned()),
+                content_type: Some("application/javascript".to_owned()),
+                response_head: None,
+                response_body: Some(body.to_vec()),
+                response_sha256: None,
+                response_len: None,
+            };
+            analyze(&store.conn, &cap, body, &mut report, &mut notes).expect("analyze");
+        }
+        let hosts: Vec<String> = store
+            .conn
+            .prepare(
+                "SELECT h.origin FROM declaration d JOIN template t ON t.id=d.template_id \
+                 JOIN host h ON h.id=t.host_id WHERE t.path='/api/orders' ORDER BY h.origin",
+            )
+            .expect("prepare")
+            .query_map([], |r| r.get(0))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows");
+        assert_eq!(hosts, ["http://127.0.0.1:3000", "http://192.168.1.7:3000"]);
+        assert_eq!(report.analyzed.scripts, 2);
     }
 
     #[test]

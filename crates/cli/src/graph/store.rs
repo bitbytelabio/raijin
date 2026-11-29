@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Bumped whenever a table changes; another value rebuilds the graph, keeping identity labels.
-pub const SCHEMA_VERSION: &str = "1";
+pub const SCHEMA_VERSION: &str = "2";
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS obs_param(obs_id INT, location TEXT, name TEXT, type 
 CREATE TABLE IF NOT EXISTS artifact(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, url TEXT NOT NULL, sha256 BLOB,
     UNIQUE(kind, url, sha256));
 CREATE INDEX IF NOT EXISTS artifact_url ON artifact(url);
-CREATE TABLE IF NOT EXISTS analyzed(sha256 BLOB PRIMARY KEY, kind TEXT NOT NULL, fallback INT NOT NULL);
+CREATE TABLE IF NOT EXISTS analyzed(sha256 BLOB NOT NULL, origin TEXT NOT NULL, kind TEXT NOT NULL, fallback INT NOT NULL,
+    PRIMARY KEY(sha256, origin));
 CREATE TABLE IF NOT EXISTS declaration(id INTEGER PRIMARY KEY, artifact_id INT, template_id INT, method TEXT, sink TEXT,
     confidence TEXT, line INT, col INT, orig_artifact_id INT, orig_line INT, snippet TEXT, prefix_unknown INT,
     UNIQUE(artifact_id, template_id, method, line, col));

@@ -38,3 +38,4 @@ __pycache__/
 *.burp
 .env
 bin/
+.omp/plans/
