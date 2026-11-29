@@ -1,0 +1,14 @@
+metadata:
+    language: v2-beta
+    name: "Random string too long"
+    description: "Asks random_str for more characters than it gives"
+    author: "Raijin"
+
+given request then
+    send request:
+        replacing path: `/{random_str(10000000)}`
+    if {latest.response.status_code} is "200" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

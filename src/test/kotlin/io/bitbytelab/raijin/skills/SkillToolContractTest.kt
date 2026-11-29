@@ -147,6 +147,7 @@ private val CLI_TOOLS =
         "data_add",
         "data_import",
         "data_update",
+        "bcheck_validate",
     )
 
 /**

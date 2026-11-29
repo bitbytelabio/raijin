@@ -1,0 +1,15 @@
+metadata:
+    language: v2-beta
+    name: "Interactions without Collaborator"
+    description: "Waits for interactions it never asks for"
+    author: "Raijin"
+
+given request then
+    send request:
+        replacing headers:
+            "Referer": "https://example.com/"
+    if dns interactions then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

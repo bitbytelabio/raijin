@@ -1,0 +1,12 @@
+metadata:
+    language: v2-beta
+    name: "Bad severity"
+    description: "A severity the language does not have"
+    author: "Raijin"
+
+given response then
+    if {latest.response.body} matches "secret" then
+        report issue:
+            severity: critical
+            confidence: firm
+    end if

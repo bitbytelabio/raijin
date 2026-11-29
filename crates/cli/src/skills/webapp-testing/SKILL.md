@@ -18,7 +18,8 @@ test the one the user picks with three requests, and leave the evidence in Burp.
 | 5. Record | Repeater tabs, Organizer, annotation, finding | `evidence.md` |
 
 Class files: `object-boundary.md`, `access-bypass.md`, `session-binding.md`, `injection.md`,
-`client-context.md`, `route-parser.md`, `file-handling.md`. Open one with
+`client-context.md`, `route-parser.md`, `file-handling.md`; `object-boundary-logic.md` and
+`session-binding-tokens.md` hold the rest of those two classes. Open one with
 `guide {"topic":"webapp-testing/references/<file>.md"}`.
 
 ## Set up
@@ -122,9 +123,11 @@ annotation; a finding only when `confirmed`). Then offer the next candidate or c
 - `guide {"topic":"webapp-testing/references/identities.md"}`: one listener and profile per account; compare roles.
 - `guide {"topic":"webapp-testing/references/signals.md"}`: signal to candidate to class to first call.
 - `guide {"topic":"webapp-testing/references/evidence.md"}`: keep the pairs, annotate, record findings, clean up.
-- `guide {"topic":"webapp-testing/references/object-boundary.md"}`: IDOR, hidden URLs, mass assignment, GraphQL, logic, races.
+- `guide {"topic":"webapp-testing/references/object-boundary.md"}`: IDOR, hidden URLs, method overrides, workflows, email parsers, mass assignment, parameter pollution, setup endpoints.
+- `guide {"topic":"webapp-testing/references/object-boundary-logic.md"}`: GraphQL, business logic, races.
 - `guide {"topic":"webapp-testing/references/access-bypass.md"}`: 401/403 bypass families.
-- `guide {"topic":"webapp-testing/references/session-binding.md"}`: login, MFA, SAML, OAuth, JWT, CSRF, CORS, WebSockets.
+- `guide {"topic":"webapp-testing/references/session-binding.md"}`: username enumeration, MFA, remember-me cookies, reset poisoning, CSRF, cookie prefixes, CORS, WebSockets.
+- `guide {"topic":"webapp-testing/references/session-binding-tokens.md"}`: SAML, OAuth, JWT.
 - `guide {"topic":"webapp-testing/references/injection.md"}`: SQL, NoSQL, SSTI, XXE, deserialization, prototype pollution, LLM.
 - `guide {"topic":"webapp-testing/references/client-context.md"}`: XSS contexts, CSTI, DOM, postMessage, CSP, framing.
 - `guide {"topic":"webapp-testing/references/route-parser.md"}`: SSRF, Host header, cache, desync.

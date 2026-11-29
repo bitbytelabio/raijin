@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/agent-browser", "crates/bproj", "crates/cli"]
+members = ["crates/agent-browser", "crates/bcheck", "crates/bproj", "crates/cli"]
 resolver = "3"
 
 [workspace.package]
@@ -12,6 +12,7 @@ rust-version = "1.100"
 agent-browser = { path = "crates/agent-browser" }
 anyhow = "1"
 base64 = "0.22"
+bcheck = { path = "crates/bcheck" }
 bproj = { path = "crates/bproj" }
 clap = { version = "4.6", features = ["derive"] }
 futures = "0.3"
@@ -20,6 +21,8 @@ gix = { version = "0.91", default-features = false }
 glob = "0.3"
 memchr = "2.8"
 nix = "0.32"
+pest = "2.9.5"
+pest_derive = "2.9.5"
 playwright-rs = { version = "0.21.1", default-features = false, features = ["aws-lc"] }
 regex = "1.13"
 regex-syntax = "0.8"

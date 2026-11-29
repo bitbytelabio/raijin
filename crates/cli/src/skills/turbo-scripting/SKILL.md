@@ -14,6 +14,7 @@ single-packet or last-byte race of one request, prefer `http_*` (`http_race`, `g
 |---|---|
 | List the doc topics | `run {"do":"turbo_docs.get_docs"}` |
 | Read one topic | `run {"do":"turbo_docs.get_docs","topic":"api-quickstart"}` |
+| Read a topic without Burp | `guide {"topic":"turbo-scripting/docs/race-conditions.md"}` |
 | List example scripts | `run {"do":"turbo_docs.list_examples"}` |
 | Get one example | `run {"do":"turbo_docs.get_example","name":"desync-smuggler"}` |
 | Run and wait | `run {"do":"turbo_run.start","script":"<script>","base_request":"<raw>","endpoint":"<url>"}` |
@@ -22,25 +23,55 @@ single-packet or last-byte race of one request, prefer `http_*` (`http_race`, `g
 | Page through results | `run {"do":"turbo_run.results","run_id":"<id>","limit":50,"offset":0}` |
 | One exchange | `run {"do":"turbo_run.result","run_id":"<id>","id":"<result id>"}` |
 
+## Docs and examples
+The docs ship with this playbook: `guide {"topic":"turbo-scripting/docs/<topic>.md"}` reads one offline;
+`run {"do":"turbo_docs.get_docs","topic":"<topic>"}` gives the same page from Burp.
+
+| Topic | Read it when |
+|---|---|
+| `api-quickstart` | first script: `queueRequests`/`handleResponse`, the request object, globals |
+| `engines` | picking `Engine.AUTO`, `THREADED`, `BURP`, `BURP2`, `HTTP3`; kettled requests |
+| `settings` | `RequestEngine` and `engine.queue()` parameters, table output, sort order |
+| `response-processing` | callbacks, filtering, `interesting`, sending results to Burp |
+| `decorators` | `@MatchStatus`, `@FilterRegex` and the other filters |
+| `race-conditions` | gates, HTTP/2 single-packet, HTTP/3 single-datagram, timing |
+| `performance` | slow runs and memory |
+| `desync-techniques` | smuggling, `turbo.DesyncTechniques`, canaries |
+| `misc` | wordlists, brute force, random strings, cache busting, several hosts, state |
+| `montoya-api-examples`, `resources` | the Montoya API from a script |
+
+Examples come from Burp: `run {"do":"turbo_docs.get_example","name":"<name>"}`.
+
+| Goal | Examples |
+|---|---|
+| Fuzz with a wordlist | `default`, `basic`, `multipleParameters`, `specialWordlists`, `infinite` |
+| Race | `race-single-packet-attack`, `race-http3`, `race-multi-endpoint`, `benchmark-h1-race`, `benchmark-h2-race` |
+| Timing | `timing`, `timingAttackWithState` |
+| Throttle or spray | `ratelimit`, `pinwheel` |
+| Discover | `recursive`, `micro-crawl`, `email-link-extraction` |
+| Smuggling | `desync-smuggler`, `desync-h2-downgrade`, `0cl-poc`, `0cl-find-offset`, `0cl-exploit`, `desync-gadget-hunter` |
+| Protocols | `http2`, `http3` |
+| Burp and output | `burpIntegration`, `apis`, `customSortOrder`, `outputToFile`, `partialReadCallback`, `multiHost`, `misc` |
+| Debug a connection | `debug`, `test` |
+
 ## Workflow
-1. Read docs: `turbo_docs.get_docs` with no topic lists the 12 topics; start with `api-quickstart`, then
-   `engines`, `settings`, `race-conditions`, `response-processing`, `decorators`, `performance`,
-   `desync-techniques`, `misc` as needed.
-2. Pick an example: `turbo_docs.list_examples`, then `turbo_docs.get_example`. Pass it on as `script` without
-   changing its line endings.
-3. Run: `turbo_run.start` blocks until the run finishes or `timeout_ms` (default 55000) passes, then returns
+1. Pick the topic and an example from the tables, read the topic, get the example, and pass its `content`
+   on as `script` without changing its line endings.
+2. Run: `turbo_run.start` blocks until the run finishes or `timeout_ms` (default 55000) passes, then returns
    the most anomalous results, or a `run_id` while it keeps running. `turbo_run.start_async` returns the
    `run_id` at once; use it when the run may outlast your own call timeout. `base_request` marks injection
-   points with `%s`; `base_input` reaches the script as `target.baseInput`.
-4. Poll: `turbo_run.status` with `"wait":true` long-polls up to 50 s. `run {"do":"turbo_run.list"}` recovers a
+   points with `%s`; `base_input` reaches the script as `target.baseInput`. With MCP Tasks,
+   `turbo_run.start`/`start_async` come back as a task that follows the run to its end: Raijin starts it
+   with `start_async`, so `timeout_ms` is not used, and cancelling the task stops the run.
+3. Poll: `turbo_run.status` with `"wait":true` long-polls up to 50 s. `run {"do":"turbo_run.list"}` recovers a
    lost `run_id` (runs from the GUI included).
-5. Read: `turbo_run.results` pages through results (`limit`, `offset`). Without `sort_by` they follow the
+4. Read: `turbo_run.results` pages through results (`limit`, `offset`). Without `sort_by` they follow the
    order the script set with `table.setSortOrder(...)` (`sort_source: "script"`), else arrival order.
    `ttfb`/`ttlb` are microseconds. `turbo_run.result` returns one exchange with the body cut to `body_limit`
    lines (default 100) and at most 200,000 characters; `"body_limit":0` returns it whole and `"export":true`
    writes it to files. `run {"do":"turbo_run.search_responses","run_id":"<id>","query":"<text>"}` finds
    result ids by substring; `run {"do":"turbo_run.script","run_id":"<id>"}` returns a run's script.
-6. Stop or clean up: `run {"do":"turbo_run.stop","run_id":"<id>"}`, `run {"do":"turbo_run.delete","run_id":"<id>"}`.
+5. Stop or clean up: `run {"do":"turbo_run.stop","run_id":"<id>"}`, `run {"do":"turbo_run.delete","run_id":"<id>"}`.
    Keep interesting results with `turbo_run.save_to_organizer`; `items` is a JSON array, as text, of
    `{"request_id": int, "notes": string}`: `run {"do":"turbo_run.save_to_organizer","run_id":"<id>","items":"<json>"}`.
 

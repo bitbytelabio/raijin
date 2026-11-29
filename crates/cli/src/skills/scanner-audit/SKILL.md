@@ -1,11 +1,12 @@
 ---
 name: scanner-audit
-description: Use when running Burp Scanner. Crawls, audits, scan tasks, issues and reports, BChecks, scan checks, Bambdas.
+description: Use when running Burp Scanner: crawls, audits, scan tasks, issues and reports. Custom scan checks (BChecks, scan checks, Bambda checks) are the custom-checks playbook.
 ---
 # Scanner and audits
 
-Run Burp Scanner crawls and audits, track their tasks, read and create issues, and extend the Scanner with
-custom checks and Bambdas. One targeted vulnerability class is a probe (`recon-probes`), not a full audit.
+Run Burp Scanner crawls and audits, track their tasks, and read and create issues. Custom checks:
+`guide {"topic":"custom-checks"}`. One targeted vulnerability class is a probe (`recon-probes`), not a full
+audit.
 
 ## Pick the call
 
@@ -29,7 +30,10 @@ custom checks and Bambdas. One targeted vulnerability class is a probe (`recon-p
    `run {"do":"scanner.start_audit","urls":["<url>"],"auth_header_name":"Cookie","auth_header_value":"<cookies>"}`.
 3. Track with `run {"do":"scanner_task.list"}`, `scanner_task.status` and `scanner_task.issues`; add requests
    with `run {"do":"scanner_task.add_request","task_id":"<id>","request":"<raw>","host":"<host>"}`; stop
-   with `run {"do":"scanner_task.delete","task_id":"<id>"}`.
+   with `run {"do":"scanner_task.delete","task_id":"<id>"}`. `scanner_task.status` reports `state`
+   (`running`/`ended`) and `ended_by` (`status`: Burp says so; `idle`: no counter moved for 2 minutes
+   between two reads; a paused or waiting task keeps running). With MCP Tasks, `start_crawl`/`start_audit`
+   come back as a task that ends the same way and stops the scan when cancelled.
 4. Read results: `scanner.get_all_issues`, `run {"do":"sitemap.get_issues","severity":"FALSE_POSITIVE"}`
    (the severity filter includes `FALSE_POSITIVE`); export with `scanner.generate_report`. To see what a
    crawl actually found, `sitemap.query` with `only_with_response`: it excludes noise (`/cdn-cgi/`, favicon,
@@ -62,5 +66,4 @@ Each issue worth reporting is confirmed with a request of your own (`http_send_r
 `run {"do":"findings.add","type":"<type>","url":"<url>"}`; the Burp report is exported if asked for.
 
 ## References
-- `guide {"topic":"scanner-audit/references/custom-checks.md"}`: BChecks, script scan checks, dry runs,
-  check registration, Bambdas.
+- `guide {"topic":"custom-checks"}`: BChecks, script scan checks, Bambda checks.

@@ -35,7 +35,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 |---|---|---|
 | `scanner` | `start_crawl`, `start_audit`, `get_all_issues`, `generate_report`, `create_issue`, `import_bcheck`, `register_check`, `unregister_check` | Crawls, audits, issues, reports, check registration |
 | `scanner_task` | `status`, `list`, `delete`, `add_request`, `issues` | Scan tasks |
-| `custom_check` | `bcheck_create`, `bcheck_import`, `bcheck_list`, `bcheck_remove`, `bcheck_templates`, `bcheck_dry_run`, `scancheck_create_passive`, `scancheck_create_active`, `scancheck_list`, `scancheck_remove`, `scancheck_templates`, `scancheck_dry_run` | BChecks and script scan checks |
+| `custom_check` | `bcheck_create`, `bcheck_import`, `bcheck_list`, `bcheck_remove`, `bcheck_templates`, `bcheck_dry_run`, `scancheck_create_passive`, `scancheck_create_active`, `scancheck_list`, `scancheck_remove`, `scancheck_templates`, `scancheck_dry_run` | BChecks and script scan checks (`guide {"topic":"custom-checks"}`) |
 | `bambda_import` | | Import a Bambda |
 | `bambda_templates` | | Bambda envelope format, functions, locations, templates |
 
@@ -54,7 +54,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 |---|---|---|---|
 | `collaborator` | `oob` | `create_client`, `restore_client`, `get_secret`, `generate_payload`, `default_payload`, `poll`, `server_info`, `remove_client`, `list_clients` | Out-of-band payloads and polling |
 | `turbo_run` | `turbo` | `start`, `stop`, `delete`, `status`, `results`, `result`, `script`, `search_responses`, `save_to_organizer`, `start_async`, `list` | Python-scripted high-volume or timing-critical runs |
-| `turbo_docs` | `turbo` | `get_docs`, `list_examples`, `get_example` | Turbo documentation and example scripts |
+| `turbo_docs` | `turbo` | `get_docs`, `list_examples`, `get_example` | Turbo documentation and example scripts (bundled: `guide {"topic":"turbo-scripting/docs/<topic>.md"}`) |
 | `analyze` | `analysis` | `request`, `response`, `find_reflected`, `extract_params`, `insertion_points`, `diff`, `response_body_search`, `http_keywords`, `http_variations`, `passive_intel` | Offline analysis of requests and responses |
 | `util` | `analysis` | `url_encode`, `url_decode`, `base64_encode`, `base64_decode`, `html_encode`, `hash`, `compress`, `decompress`, `random_string`, `random_bytes`, `jwt_decode`, `decode_smart` | Encoding helpers |
 | `findings` | `findings` | `add`, `list`, `remove` | Record and read results |
@@ -73,6 +73,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | `ask_user` | `lifecycle` | Ask the user through the MCP client and wait: a confirmation, one of `choices`, or free text; runs alone, `not_supported` means ask in chat |
 | `history_list`, `history_show`, `history_search`, `history_endpoints`, `history_diff`, `history_export` | `history` | Offline review of the `.burp` projects (`guide {"topic":"offline-history"}`) |
 | `data_list`, `data_search`, `data_get`, `data_payloads`, `data_add`, `data_import`, `data_update` | `data` | PortSwigger cheat sheets, BChecks, Bambdas and this target's own data (`guide {"topic":"data-library"}`) |
+| `bcheck_validate` | `data` | Check a BCheck offline: errors and warnings by line; every import and save runs it |
 
 ## Browser (tool `browser`)
 Call an action with `do` set to its name, e.g. `browser {"do":"page","profile_id":"<id>","cmd":"snapshot -i"}`.

@@ -1,0 +1,144 @@
+// BCheck definition language, language v1-beta and v2-beta, from PortSwigger's reference
+// (scanner/bchecks/bcheck-definition-reference) and its BCheck library. Rules a grammar cannot
+// say (where actions run, names, v1-beta limits) live in analyze.rs.
+WHITESPACE = _{ " " | "\t" | NEWLINE }
+COMMENT    = _{ "#" ~ (!NEWLINE ~ ANY)* }
+
+file = { SOI ~ "\u{FEFF}"? ~ metadata ~ (define_block | run_for_each)* ~ given ~ EOI }
+
+metadata         = { kw_metadata ~ ":" ~ meta_field+ }
+meta_field       = _{ meta_language | meta_name | meta_description | meta_author | meta_tags }
+meta_language    = { kw_language ~ ":" ~ language_level }
+language_level   = @{ ("v1-beta" | "v2-beta") ~ !ident_char }
+meta_name        = { kw_name ~ ":" ~ string_value }
+meta_description = { kw_description ~ ":" ~ string_value }
+meta_author      = { kw_author ~ ":" ~ string_value }
+meta_tags        = { kw_tags ~ ":" ~ string_value ~ ("," ~ string_value)* }
+
+define_block = { kw_define ~ ":" ~ assignment+ }
+assignment   = { variable_name ~ "=" ~ value }
+run_for_each = { kw_run ~ kw_for ~ kw_each ~ ":" ~ iteration+ }
+iteration    = { variable_name ~ "=" ~ item ~ ("," ~ item)* }
+item         = _{ kw_null | value }
+
+given      = { kw_given ~ target ~ kw_then ~ statement+ }
+target     = { kw_response | kw_request | kw_host | kw_path | insertion }
+insertion  = { (point_kind ~ (kw_or ~ point_kind)*)? ~ kw_insertion ~ kw_point }
+point_kind = { kw_any | kw_query | kw_header | kw_body | kw_cookie }
+
+statement  = _{ if_block | send_request | send_payload | report_issue }
+if_block   = { kw_if ~ condition ~ kw_then ~ statement+ ~ else_if* ~ else_block? ~ kw_end ~ kw_if }
+else_if    = { kw_else ~ kw_if ~ condition ~ kw_then ~ statement+ }
+else_block = { kw_else ~ kw_then ~ statement+ }
+
+condition    = { conjunct ~ (kw_or ~ conjunct)* }
+conjunct     = { factor ~ (kw_and ~ factor)* }
+factor       = _{ negation | group | interactions | comparison }
+negation     = { kw_not ~ "(" ~ condition ~ ")" }
+group        = { "(" ~ condition ~ ")" }
+interactions = { (kw_any | kw_dns | kw_http | kw_smtp) ~ kw_interactions }
+comparison   = { operand ~ comparator ~ operand }
+comparator   = { kw_matches | kw_differs ~ kw_from | kw_in | kw_is }
+operand      = _{ expression | string_value }
+
+send_request   = { kw_send ~ kw_request ~ called? ~ ":" ~ (string_value | change+) }
+send_payload   = { kw_send ~ kw_payload ~ called? ~ ":" ~ payload_change+ }
+called         = { kw_called ~ request_name }
+request_name   = @{ ident }
+payload_change = { (kw_appending | kw_replacing) ~ ":" ~ value }
+change         = { removal | edit }
+removal        = { kw_removing ~ ( kw_headers ~ ":" ~ value_list | kw_queries ~ ":" ~ value_list
+                                 | kw_query_string ~ ":"? | kw_path ~ ":"? | kw_method ~ ":"? | kw_body ~ ":"? ) }
+edit           = { mode? ~ ( kw_headers ~ ":" ~ header ~ ("," ~ header)* | kw_queries ~ ":" ~ value_list
+                           | kw_query_string ~ ":" ~ value | kw_path ~ ":" ~ value
+                           | kw_method ~ ":" ~ value | kw_body ~ ":" ~ value ) }
+mode           = { kw_appending | kw_replacing }
+header         = { value ~ ":" ~ value }
+value_list     = { value ~ ("," ~ value)* }
+
+report_issue     = { kw_report ~ kw_issue ~ and_continue? ~ ":" ~ issue_name? ~ severity ~ confidence ~ issue_text* }
+and_continue     = { kw_and ~ kw_continue }
+issue_name       = { kw_name ~ ":" ~ value }
+severity         = { kw_severity ~ ":" ~ severity_level }
+severity_level   = @{ ("info" | "low" | "medium" | "high") ~ !ident_char }
+confidence       = { kw_confidence ~ ":" ~ confidence_level }
+confidence_level = @{ ("certain" | "firm" | "tentative") ~ !ident_char }
+issue_text       = { (kw_remediation | kw_detail) ~ ":" ~ value }
+
+value         = _{ expression | string_value }
+string_value  = _{ literal | template }
+literal       = ${ "\"" ~ literal_text ~ "\"" }
+// Only \" escapes in a "..." string, so "\\"" is a backslash and a quote inside the string, as in
+// PortSwigger's library.
+literal_text  = @{ ("\\\"" | !"\"" ~ ANY)* }
+template      = ${ "`" ~ (template_text | interpolation)* ~ "`" }
+template_text = @{ ("\\" ~ ANY | !("`" | "{") ~ ANY)+ }
+interpolation = !{ "{" ~ inner ~ "}" }
+expression    = !{ "{" ~ inner ~ "}" }
+inner         = _{ call | reference }
+call          = { function_name ~ ("(" ~ (argument ~ ("," ~ argument)*)? ~ ")")? }
+argument      = _{ expression | string_value | integer | call | reference }
+function_name = @{ ("generate_collaborator_address" | "random_str" | "to_lower" | "to_upper" | "regex_replace"
+                  | "base64_encode" | "base64_decode" | "sha256" | "sha1" | "md5") ~ !ident_char }
+reference     = @{ ident ~ ("." ~ ident)* }
+integer       = @{ ASCII_DIGIT+ }
+variable_name = @{ ident }
+ident         = @{ (ASCII_ALPHA | "_") ~ ident_char* }
+ident_char    = _{ ASCII_ALPHANUMERIC | "_" | "-" }
+
+kw_metadata     = @{ "metadata" ~ !ident_char }
+kw_language     = @{ "language" ~ !ident_char }
+kw_name         = @{ "name" ~ !ident_char }
+kw_description  = @{ "description" ~ !ident_char }
+kw_author       = @{ "author" ~ !ident_char }
+kw_tags         = @{ "tags" ~ !ident_char }
+kw_define       = @{ "define" ~ !ident_char }
+kw_run          = @{ "run" ~ !ident_char }
+kw_for          = @{ "for" ~ !ident_char }
+kw_each         = @{ "each" ~ !ident_char }
+kw_null         = @{ "null" ~ !ident_char }
+kw_given        = @{ "given" ~ !ident_char }
+kw_then         = @{ "then" ~ !ident_char }
+kw_response     = @{ "response" ~ !ident_char }
+kw_request      = @{ "request" ~ !ident_char }
+kw_host         = @{ "host" ~ !ident_char }
+kw_path         = @{ "path" ~ !ident_char }
+kw_any          = @{ "any" ~ !ident_char }
+kw_query        = @{ "query" ~ !ident_char }
+kw_header       = @{ "header" ~ !ident_char }
+kw_body         = @{ "body" ~ !ident_char }
+kw_cookie       = @{ "cookie" ~ !ident_char }
+kw_or           = @{ "or" ~ !ident_char }
+kw_insertion    = @{ "insertion" ~ !ident_char }
+kw_point        = @{ "point" ~ !ident_char }
+kw_if           = @{ "if" ~ !ident_char }
+kw_else         = @{ "else" ~ !ident_char }
+kw_end          = @{ "end" ~ !ident_char }
+kw_not          = @{ "not" ~ !ident_char }
+kw_and          = @{ "and" ~ !ident_char }
+kw_dns          = @{ "dns" ~ !ident_char }
+kw_http         = @{ "http" ~ !ident_char }
+kw_smtp         = @{ "smtp" ~ !ident_char }
+kw_interactions = @{ "interactions" ~ !ident_char }
+kw_matches      = @{ "matches" ~ !ident_char }
+kw_differs      = @{ "differs" ~ !ident_char }
+kw_from         = @{ "from" ~ !ident_char }
+kw_in           = @{ "in" ~ !ident_char }
+kw_is           = @{ "is" ~ !ident_char }
+kw_send         = @{ "send" ~ !ident_char }
+kw_payload      = @{ "payload" ~ !ident_char }
+kw_called       = @{ "called" ~ !ident_char }
+kw_removing     = @{ "removing" ~ !ident_char }
+kw_appending    = @{ "appending" ~ !ident_char }
+kw_replacing    = @{ "replacing" ~ !ident_char }
+kw_headers      = @{ "headers" ~ !ident_char }
+kw_queries      = @{ "queries" ~ !ident_char }
+kw_query_string = @{ "query_string" ~ !ident_char }
+kw_method       = @{ "method" ~ !ident_char }
+kw_report       = @{ "report" ~ !ident_char }
+kw_issue        = @{ "issue" ~ !ident_char }
+kw_continue     = @{ "continue" ~ !ident_char }
+kw_severity     = @{ "severity" ~ !ident_char }
+kw_confidence   = @{ "confidence" ~ !ident_char }
+kw_remediation  = @{ "remediation" ~ !ident_char }
+kw_detail       = @{ "detail" ~ !ident_char }

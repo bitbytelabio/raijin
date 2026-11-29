@@ -7,6 +7,7 @@ import io.bitbytelab.raijin.core.asStringList
 import io.bitbytelab.raijin.core.withClampReport
 import io.bitbytelab.raijin.safety.ScopeGate
 import io.bitbytelab.raijin.state.StateManager
+import io.bitbytelab.raijin.tools.bcheck.BCHECK_VALIDATE_DESCRIPTION
 import io.bitbytelab.raijin.tools.toolError
 import io.bitbytelab.raijin.tools.toolJsonResult
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -195,7 +196,10 @@ object ScannerTools {
             name = "scanner_task_status",
             description =
                 "Get the current status of a scanner task including request count, error count, and issue count. " +
-                    "For an audit started with an auth header it also says whether the auth rule is still in place.",
+                    "For an audit started with an auth header it also says whether the auth rule is still in place. " +
+                    "state is running or ended; ended_by says why: Burp's status message (status), or no change in " +
+                    "request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya reports " +
+                    "no end state of its own and a crawl has no status message; a paused or waiting task stays running.",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -570,7 +574,8 @@ object ScannerTools {
         server.addTool(
             name = "scanner_import_bcheck",
             description =
-                "Import a BCheck script into the Burp Suite scanner. BChecks define custom scan checks in Burp's domain-specific language. Pro edition only.",
+                "Import a BCheck script into the Burp Suite scanner. BChecks define custom scan checks in Burp's domain-specific language. Pro edition only. " +
+                    "Through raijin mcp the script is checked first and refused with its errors listed; validate=false skips that check.",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -578,6 +583,10 @@ object ScannerTools {
                             putJsonObject("script") {
                                 put("type", "string")
                                 put("description", "BCheck script content")
+                            }
+                            putJsonObject("validate") {
+                                put("type", "boolean")
+                                put("description", BCHECK_VALIDATE_DESCRIPTION)
                             }
                         },
                     required = listOf("script"),

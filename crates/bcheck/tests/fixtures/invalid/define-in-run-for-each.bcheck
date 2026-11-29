@@ -1,0 +1,21 @@
+metadata:
+    language: v2-beta
+    name: "Define used in run for each"
+    description: "Builds a run for each value from a define variable"
+    author: "Raijin"
+
+define:
+    host_name = "example.com"
+
+run for each:
+    origin = `https://{host_name}`, "null"
+
+given request then
+    send request:
+        replacing headers:
+            "Origin": {origin}
+    if {origin} in {latest.response.headers} then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

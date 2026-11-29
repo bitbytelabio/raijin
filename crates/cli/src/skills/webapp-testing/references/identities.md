@@ -65,7 +65,7 @@ Let Burp replay what A does under the lower identities:
 
 ## 7. Targeted comparison
 After the user picks a hypothesis (gating in `SKILL.md`), these tools take the sessions gathered above.
-`object-boundary.md` says when to run each.
+`object-boundary.md` and `object-boundary-logic.md` say when to run each.
 
 | Question | Call |
 |---|---|

@@ -1,0 +1,28 @@
+metadata:
+    language: v2-beta
+    name: "Referer fetched by the server"
+    description: "Puts a Collaborator URL in Referer and reports the lookups it causes"
+    author: "Raijin"
+    tags: "active", "ssrf", "oast"
+
+define:
+    callback = {generate_collaborator_address()}
+
+given host then
+    send request called seed:
+        method: "GET"
+        replacing headers:
+            "Referer": `https://{callback}/`,
+            "User-Agent": {user_agent}
+
+    if http interactions then
+        report issue:
+            severity: medium
+            confidence: firm
+            detail: `The server fetched https://{callback}/ after it was sent in Referer.`
+    else if dns interactions then
+        report issue:
+            severity: info
+            confidence: tentative
+            detail: `The server resolved {callback} after it was sent in Referer.`
+    end if

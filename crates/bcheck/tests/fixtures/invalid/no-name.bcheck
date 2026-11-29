@@ -1,0 +1,11 @@
+metadata:
+    language: v2-beta
+    description: "Has no name"
+    author: "Raijin"
+
+given response then
+    if {latest.response.body} matches "a" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

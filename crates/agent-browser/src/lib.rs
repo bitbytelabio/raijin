@@ -14,5 +14,7 @@ mod plugins;
 mod read;
 mod session_files;
 mod session_settings;
+#[cfg(test)]
+mod test_utils;
 mod tls;
 mod validation;

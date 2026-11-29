@@ -1,0 +1,16 @@
+metadata:
+    language: v2-beta
+    name: "Passive tag on an active check"
+    description: "Tagged passive but sends a request"
+    author: "Raijin"
+    tags: "passive"
+
+given host then
+    send request called robots:
+        method: "GET"
+        replacing path: "/robots.txt"
+    if {robots.response.status_code} is "200" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

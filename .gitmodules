@@ -1,0 +1,3 @@
+[submodule "docs/montoya-api"]
+	path = docs/montoya-api
+	url = https://github.com/PortSwigger/burp-extensions-montoya-api.git

@@ -1,0 +1,12 @@
+metadata:
+    language: v2-beta
+    name: "Unknown variable"
+    description: "Uses a variable it never declares"
+    author: "Raijin"
+
+given response then
+    if {marker} in {latest.response.body} then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

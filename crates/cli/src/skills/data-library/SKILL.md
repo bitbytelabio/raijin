@@ -20,6 +20,7 @@ limit of what to try.
 | Allow-list bypasses ready for a fuzz | `run {"do":"data_payloads","source":"url","category":"domain_allow_list_bypass","attacker":"attacker.example","allowed":"target.example"}` |
 | A BCheck for a technology | `run {"do":"data_search","source":"bchecks","query":"springboot actuator"}` |
 | Load a BCheck or Bambda into Burp | `run {"do":"data_import","id":"<id>"}` |
+| Check a BCheck before loading or saving it | `run {"do":"bcheck_validate","script":"<bcheck>"}` |
 | Save what worked here | `run {"do":"data_add","category":"<name>","payload":"<vector>","description":"<where it worked>"}` |
 | Download or refresh now | `run {"do":"data_update"}` |
 

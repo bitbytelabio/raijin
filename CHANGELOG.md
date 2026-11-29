@@ -7,8 +7,16 @@
 - `ask_user` asks the user through the client's elicitation: a confirmation, one of `choices`, or free text (`text:true`). It runs alone, not in a batch, on both the legacy era (server request) and 2026-07-28 (`input_required`); a client without elicitation gets `not_supported`.
 - A top-level `run` argument written `{"$file":"<path>"}` is replaced with the file's text (UTF-8, at most 16 MiB, relative to the target folder); `"lines":true` gives its non-empty lines as an array.
 - New playbook `webapp-testing`: map a journey in ShardBrowser through Burp, propose hypotheses from what was seen, test the one the user picks with a baseline, a control and one variant, escalate to a probe only on a signal, prove blind (OAST) variants with Burp Collaborator interactions, and keep the evidence in Burp. References cover mapping, identities (one proxy listener and profile per account), signals, evidence and seven classes. `overview`, `recon-probes`, `proxy-traffic` and `http-testing` point to it.
+- New `bcheck_validate` checks a BCheck offline (new crate `crates/bcheck`: a pest grammar for `v1-beta`/`v2-beta` plus structure rules) and lists every error and warning with its line. `custom_check.bcheck_import`, `scanner.import_bcheck`, `data_import` and `data_add` run the same check and refuse a script with errors; `"validate":false` hands it to Burp as is. All 267 BChecks of PortSwigger's library pass.
+- New playbook `custom-checks`: when to write a BCheck, a script scan check or a Bambda scan check, and the loop from library search to removal. It takes over `scanner-audit/references/custom-checks.md`.
+- Turbo's docs ship with the `turbo-scripting` playbook (`guide {"topic":"turbo-scripting/docs/<topic>.md"}`), readable without Burp, with a topic and example table.
+- A followed scan ends on `scanner_task.status`'s `state`. A followed `turbo_run.start` is started with `start_async`, so cancelling the task stops it at once. A followed scan or run is stopped a minute before the task's 6-hour TTL.
+- `webapp-testing`: SAML, OAuth and JWT move to `session-binding-tokens.md`, GraphQL, business logic and races to `object-boundary-logic.md`.
+- `cargo clippy --all-targets` builds the vendored agent-browser tests again (`src/test_utils.rs` and its dev-dependencies restored).
 
 ### Extension
+- `scanner_task.status` reports `state` (`running`/`ended`), `ended_by` (`status`: Burp's status message; `idle`: no counter moved for 2 minutes between two reads) and `idle_ms`.
+- `custom_check.bcheck_import` and `scanner.import_bcheck` declare `validate`, which the CLI gateway reads.
 - `proxy_history` takes `listener_port` and reports each item's `listener_port`, so the traffic of browser profiles that each use their own proxy listener can be told apart.
 
 ## 3.1.0

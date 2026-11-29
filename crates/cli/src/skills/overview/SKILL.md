@@ -98,7 +98,7 @@ A result is confirmed by a minimal request you sent and its response, then recor
 
 ## Playbooks
 Read one with `guide {"topic":"<playbook>"}`. Domain → playbook: `http`, `analysis` → `http-testing`;
-`proxy` → `proxy-traffic`; `recon`, `authz` → `recon-probes`; `scanner` → `scanner-audit`; `turbo` →
+`proxy` → `proxy-traffic`; `recon`, `authz` → `recon-probes`; `scanner` → `scanner-audit` (custom scan checks → `custom-checks`); `turbo` →
 `turbo-scripting`; `oob` → `collaborator-oob`; `findings` → `findings-reporting`; `history` →
 `offline-history`; `data` → `data-library`; `settings`, `lifecycle` → this playbook (`overview`); `browser`
 and end-to-end web app testing (map, hypotheses, baseline/control/variant, evidence) → `webapp-testing`.

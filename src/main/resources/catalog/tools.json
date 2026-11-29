@@ -1996,7 +1996,7 @@
     },
     {
       "name": "custom_check",
-      "description": "Custom Burp checks: BChecks and passive/active scan checks (create from a template, import, dry-run against proxy history, list, remove).\nCall one action as custom_check.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"custom_check.bcheck_create\",\"name\":\"Debug header\",\"description\":\"Response exposes an X-Debug header\",\"type\":\"passive_response\",\"match_pattern\":\"X-Debug:\",\"match_location\":\"response_headers\",\"match_condition\":\"contains\",\"severity\":\"low\",\"confidence\":\"firm\"}\n- custom_check.bcheck_create(name*, description*, type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, severity*, confidence*, author, tags, issue_detail, issue_remediation): Generate and deploy a BCheck custom scan check from structured parameters.\n- custom_check.bcheck_import(script*): Import a raw BCheck script directly into Burp Suite.\n- custom_check.bcheck_list(): List all BChecks that have been deployed via MCP.\n- custom_check.bcheck_remove(id*): Remove a deployed BCheck from MCP tracking by its ID.\n- custom_check.bcheck_templates(): Get all BCheck templates with full examples, DSL reference, and usage guidance.\n- custom_check.bcheck_dry_run(type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, url_pattern, in_scope_only, max_items, max_matches): Try a custom_check.bcheck_create definition against the proxy history Burp has already recorded, before deploying it.\n- custom_check.scancheck_create_passive(name*, description*, conditions*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create a passive Script-mode scan check that analyzes every response during scanning.\n- custom_check.scancheck_create_active(name*, description*, steps*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create an active Script-mode scan check that injects payloads at insertion points during active scanning.\n- custom_check.scancheck_list(): List all custom scan checks deployed via MCP, including those registered with scanner.register_check.\n- custom_check.scancheck_remove(id*): Remove a deployed Script-mode scan check by its ID.\n- custom_check.scancheck_templates(): Get Script-mode scan check templates, examples, and full condition reference.\n- custom_check.scancheck_dry_run(conditions, steps, match_mode, url_pattern, in_scope_only, max_items, max_matches): Try a Script-mode scan check definition against the proxy history Burp has already recorded, before deploying it.",
+      "description": "Custom Burp checks: BChecks and passive/active scan checks (create from a template, import, dry-run against proxy history, list, remove).\nCall one action as custom_check.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"custom_check.bcheck_create\",\"name\":\"Debug header\",\"description\":\"Response exposes an X-Debug header\",\"type\":\"passive_response\",\"match_pattern\":\"X-Debug:\",\"match_location\":\"response_headers\",\"match_condition\":\"contains\",\"severity\":\"low\",\"confidence\":\"firm\"}\n- custom_check.bcheck_create(name*, description*, type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, severity*, confidence*, author, tags, issue_detail, issue_remediation): Generate and deploy a BCheck custom scan check from structured parameters.\n- custom_check.bcheck_import(script*, validate): Import a raw BCheck script directly into Burp Suite.\n- custom_check.bcheck_list(): List all BChecks that have been deployed via MCP.\n- custom_check.bcheck_remove(id*): Remove a deployed BCheck from MCP tracking by its ID.\n- custom_check.bcheck_templates(): Get all BCheck templates with full examples, DSL reference, and usage guidance.\n- custom_check.bcheck_dry_run(type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, url_pattern, in_scope_only, max_items, max_matches): Try a custom_check.bcheck_create definition against the proxy history Burp has already recorded, before deploying it.\n- custom_check.scancheck_create_passive(name*, description*, conditions*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create a passive Script-mode scan check that analyzes every response during scanning.\n- custom_check.scancheck_create_active(name*, description*, steps*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create an active Script-mode scan check that injects payloads at insertion points during active scanning.\n- custom_check.scancheck_list(): List all custom scan checks deployed via MCP, including those registered with scanner.register_check.\n- custom_check.scancheck_remove(id*): Remove a deployed Script-mode scan check by its ID.\n- custom_check.scancheck_templates(): Get Script-mode scan check templates, examples, and full condition reference.\n- custom_check.scancheck_dry_run(conditions, steps, match_mode, url_pattern, in_scope_only, max_items, max_matches): Try a Script-mode scan check definition against the proxy history Burp has already recorded, before deploying it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2116,6 +2116,10 @@
           "script": {
             "type": "string",
             "description": "Full BCheck DSL script [actions: custom_check.bcheck_import]"
+          },
+          "validate": {
+            "type": "boolean",
+            "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it. [actions: custom_check.bcheck_import]"
           },
           "id": {
             "type": "string",
@@ -2408,7 +2412,8 @@
         },
         "bcheck_import": {
           "params": [
-            "script"
+            "script",
+            "validate"
           ],
           "required": [
             "script"
@@ -2417,11 +2422,15 @@
             "do": "custom_check.bcheck_import",
             "script": "<script>"
           },
-          "description": "Import a raw BCheck script directly into Burp Suite. Use this when you have a complete BCheck script in BCheck DSL format. The script must include a metadata block with language, name, and description fields, followed by the check logic. Parameters: script (required, the full BCheck DSL script as a string). Use custom_check.bcheck_templates to see the correct syntax and available DSL constructs.",
+          "description": "Import a raw BCheck script directly into Burp Suite. Use this when you have a complete BCheck script in BCheck DSL format. The script must include a metadata block with language, name, and description fields, followed by the check logic. Parameters: script (required, the full BCheck DSL script as a string). Use custom_check.bcheck_templates to see the correct syntax and available DSL constructs. Through raijin mcp the script is checked first and refused with its errors listed; validate=false skips that check.",
           "properties": {
             "script": {
               "type": "string",
               "description": "Full BCheck DSL script"
+            },
+            "validate": {
+              "type": "boolean",
+              "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it."
             }
           }
         },
@@ -7986,7 +7995,7 @@
     },
     {
       "name": "scanner",
-      "description": "Burp Scanner: start crawls and audits, read issues, report, register checks.\nCall one action as scanner.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"scanner.start_crawl\",\"urls\":[\"https://example.com/\"]}\n- scanner.start_crawl(urls*, max_depth, in_scope_only): Start a web crawl against one or more target URLs.\n- scanner.start_audit(urls, requests, audit_mode, crawl_first, insertion_point_types, auth_header_name, auth_header_value): Start an active audit (vulnerability scan) against target URLs or specific HTTP requests.\n- scanner.get_all_issues(url_prefix, severity, confidence, max_results): Get all scanner issues from the site map with optional filtering by URL prefix, severity, and confidence.\n- scanner.generate_report(format, output_path*, url_prefix, severity_filter): Generate a scan report in HTML or XML format.\n- scanner.create_issue(name*, detail, remediation, severity, confidence, url*, request, response): Create a custom audit issue and add it to the site map.\n- scanner.import_bcheck(script*): Import a BCheck script into the Burp Suite scanner.\n- scanner.register_check(check_name*, check_type, issue_name*, issue_severity, issue_confidence, issue_detail, issue_remediation, passive_response_match, passive_header_match, active_payloads, active_response_match, active_grep_match): Register a custom scan check (passive or active) that matches response content and reports issues.\n- scanner.unregister_check(check_name*): Deregister a custom scan check previously created with scanner.register_check, removing it from Burp's scanner.",
+      "description": "Burp Scanner: start crawls and audits, read issues, report, register checks.\nCall one action as scanner.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"scanner.start_crawl\",\"urls\":[\"https://example.com/\"]}\n- scanner.start_crawl(urls*, max_depth, in_scope_only): Start a web crawl against one or more target URLs.\n- scanner.start_audit(urls, requests, audit_mode, crawl_first, insertion_point_types, auth_header_name, auth_header_value): Start an active audit (vulnerability scan) against target URLs or specific HTTP requests.\n- scanner.get_all_issues(url_prefix, severity, confidence, max_results): Get all scanner issues from the site map with optional filtering by URL prefix, severity, and confidence.\n- scanner.generate_report(format, output_path*, url_prefix, severity_filter): Generate a scan report in HTML or XML format.\n- scanner.create_issue(name*, detail, remediation, severity, confidence, url*, request, response): Create a custom audit issue and add it to the site map.\n- scanner.import_bcheck(script*, validate): Import a BCheck script into the Burp Suite scanner.\n- scanner.register_check(check_name*, check_type, issue_name*, issue_severity, issue_confidence, issue_detail, issue_remediation, passive_response_match, passive_header_match, active_payloads, active_response_match, active_grep_match): Register a custom scan check (passive or active) that matches response content and reports issues.\n- scanner.unregister_check(check_name*): Deregister a custom scan check previously created with scanner.register_check, removing it from Burp's scanner.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8135,6 +8144,10 @@
           "script": {
             "type": "string",
             "description": "BCheck script content [actions: import_bcheck]"
+          },
+          "validate": {
+            "type": "boolean",
+            "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it. [actions: import_bcheck]"
           },
           "check_name": {
             "type": "string",
@@ -8468,7 +8481,8 @@
         },
         "import_bcheck": {
           "params": [
-            "script"
+            "script",
+            "validate"
           ],
           "required": [
             "script"
@@ -8477,11 +8491,15 @@
             "do": "scanner.import_bcheck",
             "script": "<script>"
           },
-          "description": "Import a BCheck script into the Burp Suite scanner. BChecks define custom scan checks in Burp's domain-specific language. Pro edition only.",
+          "description": "Import a BCheck script into the Burp Suite scanner. BChecks define custom scan checks in Burp's domain-specific language. Pro edition only. Through raijin mcp the script is checked first and refused with its errors listed; validate=false skips that check.",
           "properties": {
             "script": {
               "type": "string",
               "description": "BCheck script content"
+            },
+            "validate": {
+              "type": "boolean",
+              "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it."
             }
           }
         },
@@ -8667,7 +8685,7 @@
           "example": {
             "do": "scanner_task.status"
           },
-          "description": "Get the current status of a scanner task including request count, error count, and issue count. For an audit started with an auth header it also says whether the auth rule is still in place.",
+          "description": "Get the current status of a scanner task including request count, error count, and issue count. For an audit started with an auth header it also says whether the auth rule is still in place. state is running or ended; ended_by says why: Burp's status message (status), or no change in request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya reports no end state of its own and a crawl has no status message; a paused or waiting task stays running.",
           "properties": {
             "task_id": {
               "type": "string",

@@ -1,0 +1,11 @@
+metadata:
+    language: v2-beta
+    name: "Missing end if"
+    description: "An if block that never closes"
+    author: "Raijin"
+
+given response then
+    if {latest.response.body} matches "secret" then
+        report issue:
+            severity: low
+            confidence: firm

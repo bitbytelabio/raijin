@@ -196,7 +196,11 @@ pub fn add(dir: &Path, args: &AddArgs) -> Result<(Value, Vec<String>), ToolError
     })?;
     let mut notes = Vec::new();
     let given = |v: Option<&str>| v.is_some_and(|s| !s.trim().is_empty());
-    let value = match args.kind.unwrap_or(Kind::Payload) {
+    let kind = args.kind.unwrap_or(Kind::Payload);
+    if kind != Kind::Bcheck && args.validate.is_some() {
+        notes.push("ignored 'validate': only a bcheck is checked".to_owned());
+    }
+    let value = match kind {
         Kind::Payload => {
             if given(args.script.as_deref()) {
                 notes.push("ignored 'script': a payload entry stores only 'payload'".to_owned());
@@ -308,8 +312,19 @@ fn add_script(
         .ok_or_else(|| {
             invalid(format!("data_add needs a non-empty 'script' for a {ext}")).param("script")
         })?;
-    if kind == Kind::Bcheck && !script.lines().any(|l| l.trim() == "metadata:") {
-        return Err(invalid("a BCheck starts with a metadata: block").param("script"));
+    if kind == Kind::Bcheck {
+        if args.validate == Some(false) {
+            notes.push(super::BCHECK_SKIPPED.to_owned());
+        } else {
+            let report = bcheck::check(script);
+            if let Some(s) = report.error_summary(super::BCHECK_ERRORS_SHOWN) {
+                return Err(invalid(format!(
+                    "{s} Nothing was saved: fix the script, or resend with \"validate\":false to save it as is."
+                ))
+                .param("script"));
+            }
+            notes.extend(report.warning_notes());
+        }
     }
     let rel = match &category {
         Some(c) => format!("{c}/{name}"),
@@ -406,7 +421,17 @@ mod tests {
         )
         .expect_err("no metadata");
         assert!(no_meta.error.contains("metadata:"), "{}", no_meta.error);
-        let script = "metadata:\n    language: v2-beta\n    name: \"A\"\n\ngiven response then\n";
+        let (unchecked, notes) = super::add(
+            dir.path(),
+            &args(json!({"kind": "bcheck", "name": "raw", "script": "given response then\n", "validate": false})),
+        )
+        .expect("saved unchecked");
+        assert_eq!(unchecked["id"], "custom:bchecks/raw");
+        assert!(
+            notes.iter().any(|n| n.contains("validate:false")),
+            "{notes:?}"
+        );
+        let script = "metadata:\n    language: v2-beta\n    name: \"A\"\n    description: \"d\"\n    author: \"t\"\n\ngiven response then\n    if {latest.response.body} matches \"a\" then\n        report issue:\n            severity: low\n            confidence: firm\n    end if\n";
         let saved = add(
             dir.path(),
             &args(json!({"kind": "bcheck", "name": "a", "category": "mine", "script": script})),

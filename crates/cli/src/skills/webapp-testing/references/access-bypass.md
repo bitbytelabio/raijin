@@ -17,7 +17,7 @@ Pick one family with the user, then one member of it as the variant.
 | Path normalization | `;`, `..;`, `/.`, `%2e`, `//`, a trailing `/`, `?` or `#`, an added `.json`, a case change | The filter matches strings while Spring, Tomcat, NGINX or Apache map paths differently |
 | Encodings | `%xx` for one path character, double encoding, Unicode look-alikes, a host or path in other case | A WAF or ACL compares the literal path |
 | HTTP/1.0 without Host | Request line `HTTP/1.0` and no `Host` header | Edge rules are keyed on `Host` or SNI |
-| Null or unsigned Authorization | `Authorization: Basic` or `Bearer` empty or `null`, or a JWT with `alg` set to `none` (`session-binding.md`) | The route answers 401 and a token gate sits in front |
+| Null or unsigned Authorization | `Authorization: Basic` or `Bearer` empty or `null`, or a JWT with `alg` set to `none` (`session-binding-tokens.md`) | The route answers 401 and a token gate sits in front |
 
 Writing a file with `PUT` and redirect or URL-parser headers belong to `file-handling.md` and `route-parser.md`.
 

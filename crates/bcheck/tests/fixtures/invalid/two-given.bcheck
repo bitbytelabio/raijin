@@ -1,0 +1,19 @@
+metadata:
+    language: v2-beta
+    name: "Two given blocks"
+    description: "Has a second given block"
+    author: "Raijin"
+
+given response then
+    if {latest.response.body} matches "a" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if
+
+given request then
+    if {latest.request.body} matches "b" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

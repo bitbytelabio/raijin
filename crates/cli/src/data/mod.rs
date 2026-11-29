@@ -14,6 +14,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
+/// Most errors a refused `BCheck` lists; `bcheck_validate` lists them all.
+pub const BCHECK_ERRORS_SHOWN: usize = 5;
+/// The note of a `BCheck` import or save with `"validate": false`.
+pub const BCHECK_SKIPPED: &str =
+    "skipped the BCheck check (validate:false): Burp judges the script";
+
 /// Where an entry comes from: one of `PortSwigger`'s repos, or this target's own data.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, clap::ValueEnum,

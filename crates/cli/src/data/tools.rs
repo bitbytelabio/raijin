@@ -74,6 +74,8 @@ pub struct AddArgs {
     pub script: Option<String>,
     /// Replace an existing script file of that name.
     pub overwrite: Option<bool>,
+    /// kind bcheck: false saves a script the `BCheck` check rejects (see `bcheck_validate`).
+    pub validate: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
@@ -83,6 +85,8 @@ pub struct ImportArgs {
     pub id: String,
     /// Burp project to import into (default: the running one).
     pub project: Option<String>,
+    /// false imports a `BCheck` the `BCheck` check rejects; Burp judges it.
+    pub validate: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]

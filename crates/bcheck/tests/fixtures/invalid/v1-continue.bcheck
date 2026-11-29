@@ -1,0 +1,12 @@
+metadata:
+    language: v1-beta
+    name: "Continue in v1"
+    description: "Uses report issue and continue under v1-beta"
+    author: "Raijin"
+
+given response then
+    if {latest.response.body} matches "secret" then
+        report issue and continue:
+            severity: low
+            confidence: firm
+    end if

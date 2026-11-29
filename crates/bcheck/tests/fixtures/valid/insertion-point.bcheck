@@ -1,0 +1,25 @@
+metadata:
+    language: v2-beta
+    name: "Expression evaluated"
+    description: "Sends an arithmetic expression to each query or body insertion point and looks for its result"
+    author: "Raijin"
+    tags: "active", "injection"
+
+define:
+    expression = "{{7331*7}}"
+    product = "51317"
+
+given query or body insertion point then
+    if not({product} in {base.response.body}) then
+        send payload called probe:
+            appending: {expression}
+
+        if {product} in {probe.response.body} then
+            report issue and continue:
+                name: "Template expression evaluated"
+                severity: high
+                confidence: tentative
+                detail: `The value {insertion_point_base_value} followed by {expression} came back as {product}.`
+                remediation: "Do not evaluate user input as a template."
+        end if
+    end if

@@ -1,18 +1,6 @@
-# Custom checks and Bambdas
+# Script scan checks and Bambda scan checks
 
-## BChecks
-Read `run {"do":"custom_check.bcheck_templates"}` first, then create one:
-`run {"do":"custom_check.bcheck_create","name":"<name>","description":"<what it finds>","type":"passive_response","match_pattern":"<regex>","severity":"medium","confidence":"firm"}`.
-
-- Types: `passive_response`, `passive_request`, `insertion_point`, `host_level` (with its own `path`),
-  `path_level`, `collaborator`.
-- Any text is written into the script as a string, never as DSL; an empty pattern is rejected.
-- `run {"do":"custom_check.bcheck_import","script":"<bcheck>"}` imports a hand-written script;
-  `run {"do":"custom_check.bcheck_list"}` and `run {"do":"custom_check.bcheck_remove","id":"<id>"}`
-  manage them.
-- PortSwigger's published BChecks and Bambdas are searchable:
-  `run {"do":"data_search","source":"bchecks","query":"<words>"}`, then
-  `run {"do":"data_import","id":"<id>"}`.
+BChecks are in `SKILL.md` and `bcheck-language.md`; this page covers the other kinds.
 
 ## Script-mode scan checks
 Read `run {"do":"custom_check.scancheck_templates"}` first.
@@ -41,8 +29,25 @@ recorded (`url_pattern`, `in_scope_only`, `max_items`, `max_matches`).
 ## Lower-level routes
 `scanner.register_check`, `run {"do":"scanner.unregister_check","check_name":"<id or name>"}` and
 `run {"do":"scanner.import_bcheck","script":"<bcheck>"}`. Creating a check under an existing name replaces it.
+`scanner.import_bcheck` runs the same BCheck check as `custom_check.bcheck_import`.
 
 ## Bambdas
 `run {"do":"bambda_templates"}` gives the envelope format, known functions and locations, and starting
 templates. Then `run {"do":"bambda_import","script":"<bambda>"}` imports an envelope or a bare lambda body;
 the result carries its `id`, and importing that id again replaces it.
+
+## Bambda scan checks
+A Bambda with a `SCAN_CHECK_*` function and location `SCANNER` runs as a scan check, in Java, with the
+Montoya API:
+
+| Function | Runs | Returns |
+|---|---|---|
+| `SCAN_CHECK_PASSIVE_PER_REQUEST` | per request and response | an `AuditResult` for `requestResponse`; sends nothing |
+| `SCAN_CHECK_PASSIVE_PER_HOST` | once per host | the same |
+| `SCAN_CHECK_ACTIVE_PER_REQUEST` | per request | an `AuditResult`; sends requests with `http.sendRequest(...)` |
+| `SCAN_CHECK_ACTIVE_PER_HOST` | once per host | the same |
+| `SCAN_CHECK_ACTIVE_PER_INSERTION_POINT` | per insertion point | an `AuditResult`; builds requests with `insertionPoint.buildHttpRequestWithPayload(...)` |
+
+Import a bare body with its function and location:
+`run {"do":"bambda_import","script":"<lambda body returning an AuditResult>","name":"<name>","function":"SCAN_CHECK_ACTIVE_PER_REQUEST","location":"SCANNER"}`.
+No MCP action removes a Bambda; delete it in Burp's Bambda library.

@@ -1,0 +1,6 @@
+given response then
+    if {latest.response.body} matches "secret" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

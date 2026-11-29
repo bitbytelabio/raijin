@@ -1,0 +1,30 @@
+metadata:
+    language: v2-beta
+    name: "Backup copy served"
+    description: "Requests backup names of each path and compares them with a random name"
+    author: "Raijin"
+    tags: "active", "files"
+
+run for each:
+    suffix = ".bak", ".old", "~"
+
+given path then
+    if not({base.response.status_code} is "404") then
+        send request called copy:
+            replacing path: {regex_replace({base.request.url.path}, "(.)/?$", `$1{suffix}`)}
+            removing headers:
+                "If-None-Match", "If-Modified-Since"
+
+        if {copy.response.status_code} is "200" then
+            send request called decoy:
+                replacing path: `{base.request.url.path}.{random_str(8)}`
+
+            if {decoy} differs from {copy} then
+                report issue and continue:
+                    severity: info
+                    confidence: firm
+                    remediation: "Remove backup files from the web root."
+                    detail: `A backup copy answers at {copy.request.url}.`
+            end if
+        end if
+    end if

@@ -1,9 +1,10 @@
 mod common;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ClientCapabilities, ClientConfig,
-    ElicitRequestParams, ElicitResult, ElicitationAction, Implementation, JsonObject,
-    ProtocolVersion, ReadResourceRequestParams, ResourceContents,
+    CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ClientCapabilities,
+    ClientConfig, ElicitRequestParams, ElicitResult, ElicitationAction, GetTaskParams,
+    Implementation, JsonObject, ProtocolVersion, ReadResourceRequestParams, ResourceContents,
+    TaskPayload, TaskStatus,
 };
 use rmcp::service::{ClientLifecycleMode, ClientServiceExt, RunningService};
 use rmcp::transport::{ConfigureCommandExt, TokioChildProcess};
@@ -163,10 +164,10 @@ async fn run_runs_local_tools_and_reports_routing_errors() {
     );
 
     let prompts = client.list_all_prompts().await.expect("prompts/list");
-    assert_eq!(prompts.len(), 11);
+    assert_eq!(prompts.len(), 12);
 
     let skills = client.list_all_skills().await.expect("skills/list");
-    assert_eq!(skills.len(), 11);
+    assert_eq!(skills.len(), 12);
     assert_eq!(skills[0].uri, "skill://overview/SKILL.md");
     assert!(
         skills.iter().all(|s| s.uri.ends_with("/SKILL.md")),
@@ -198,6 +199,110 @@ async fn run_runs_local_tools_and_reports_routing_errors() {
     )
     .await;
     assert_ne!(file.is_error, Some(true), "{}", text(&file));
+
+    let docs = call(
+        &client,
+        "guide",
+        json!({"topic": "turbo-scripting/docs/engines.md"}),
+    )
+    .await;
+    assert_ne!(docs.is_error, Some(true), "{}", text(&docs));
+    assert!(text(&docs).contains("# Engine Types"), "{}", text(&docs));
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+async fn bcheck_scripts_are_checked_before_import() {
+    let fixture = common::target("");
+    let client = connect(&fixture).await;
+    let broken = "given response then\n";
+
+    let report = call(
+        &client,
+        "run",
+        json!({"do": "bcheck_validate", "script": broken}),
+    )
+    .await;
+    assert_ne!(report.is_error, Some(true), "{}", text(&report));
+    let report = json_of(&report);
+    assert_eq!(report["valid"], false, "{report}");
+    assert_eq!(report["errors"][0]["line"], 1, "{report}");
+    assert!(
+        report["errors"][0]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("metadata:")),
+        "{report}"
+    );
+
+    let fixture_script = include_str!("../../bcheck/tests/fixtures/valid/passive-response.bcheck");
+    let good = json_of(
+        &call(
+            &client,
+            "run",
+            json!({"do": "bcheck_validate", "script": fixture_script}),
+        )
+        .await,
+    );
+    assert_eq!(good["valid"], true, "{good}");
+    assert_eq!(good["given"], "response", "{good}");
+
+    let refused = envelope(
+        &call(
+            &client,
+            "run",
+            json!({"do": "custom_check.bcheck_import", "script": broken}),
+        )
+        .await,
+    );
+    assert_eq!(refused["code"], "invalid_arguments", "{refused}");
+    assert_eq!(refused["param"], "script", "{refused}");
+    assert!(
+        refused["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("Nothing was imported")),
+        "{refused}"
+    );
+
+    let unchecked = envelope(
+        &call(
+            &client,
+            "run",
+            json!({"do": "custom_check.bcheck_import", "script": broken, "validate": false}),
+        )
+        .await,
+    );
+    // Past the check, the import goes to Burp; an import is made only as sent, so no `retry`.
+    assert_eq!(unchecked["code"], "burp_not_running", "{unchecked}");
+    assert!(
+        unchecked["notes"][0]
+            .as_str()
+            .is_some_and(|n| n.contains("validate:false")),
+        "{unchecked}"
+    );
+
+    let scanner = envelope(
+        &call(
+            &client,
+            "run",
+            json!({"do": "scanner.import_bcheck", "script": broken}),
+        )
+        .await,
+    );
+    assert_eq!(scanner["code"], "invalid_arguments", "{scanner}");
+
+    // Spellings the extension still runs as an import are checked too.
+    for call_args in [
+        json!({"do": "custom_check/bcheck_import", "script": broken}),
+        json!({"do": "Custom-Check.BCheck-Import", "script": broken}),
+        json!({"do": "custom_check", "action": "BCheck_Import ", "script": broken}),
+        json!({"do": "scanner/import_bcheck", "script": broken}),
+    ] {
+        let refused = envelope(&call(&client, "run", call_args.clone()).await);
+        assert_eq!(
+            refused["code"], "invalid_arguments",
+            "{call_args}: {refused}"
+        );
+    }
     client.cancel().await.expect("close");
 }
 
@@ -241,6 +346,7 @@ async fn full_surface_lists_every_catalog_tool() {
                 || n.starts_with("data_")
                 || n.starts_with("burp_")
                 || **n == "ask_user"
+                || **n == "bcheck_validate"
         })
         .count();
     assert!(
@@ -1073,5 +1179,272 @@ async fn quick_calls_stay_inline_for_task_clients() {
         matches!(response, CallToolResponse::Complete(_)),
         "{response:?}"
     );
+    client.cancel().await.expect("close");
+}
+
+// ---- Live: a running Burp (docs/dev/smoke/burp-ui-live-smoke.md)
+
+const LIVE: &str = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md";
+
+type LiveClient = RunningService<RoleClient, Asker>;
+
+/// `RAIJIN_LIVE_TARGET` (a target folder whose Burp runs) and `RAIJIN_LIVE_URL` (the lab URL).
+fn live_env() -> (std::path::PathBuf, String) {
+    let target = std::env::var_os("RAIJIN_LIVE_TARGET")
+        .unwrap_or_else(|| panic!("RAIJIN_LIVE_TARGET is not set: {LIVE}"));
+    let url = std::env::var("RAIJIN_LIVE_URL")
+        .unwrap_or_else(|_| panic!("RAIJIN_LIVE_URL is not set: {LIVE}"));
+    (target.into(), url)
+}
+
+/// `raijin mcp` in the live target, for a client with tasks; `HOME` and `RAIJIN_JAR` are inherited.
+async fn live_client() -> LiveClient {
+    let (target, _) = live_env();
+    let asker = Asker {
+        tasks: true,
+        ..Asker::new(json!(true))
+    };
+    let command = Command::new(env!("CARGO_BIN_EXE_raijin")).configure(|c| {
+        c.arg("mcp").current_dir(&target);
+    });
+    asker
+        .serve(TokioChildProcess::new(command).expect("spawn raijin mcp"))
+        .await
+        .expect("initialize")
+}
+
+fn run_params(arguments: Value) -> CallToolRequestParams {
+    let mut params = CallToolRequestParams::new("run");
+    params.arguments = Some(serde_json::from_value(arguments).expect("object"));
+    params
+}
+
+/// One `run` call answered inline.
+async fn live_call(client: &LiveClient, arguments: Value) -> CallToolResult {
+    match client
+        .call_tool_once(run_params(arguments.clone()))
+        .await
+        .expect("tools/call")
+    {
+        CallToolResponse::Complete(result) => result,
+        other => panic!("{arguments} became a task: {other:?}"),
+    }
+}
+
+/// Starts `arguments` as a task; its id.
+async fn live_start(client: &LiveClient, arguments: Value) -> String {
+    match client
+        .call_tool_once(run_params(arguments.clone()))
+        .await
+        .expect("tools/call")
+    {
+        CallToolResponse::Task(created) => created.task.task_id,
+        other => panic!("{arguments} was not a task: {other:?}"),
+    }
+}
+
+/// Polls task `id` every 5 s until it ends, for at most `limit`; its status and, when completed,
+/// its result text as JSON.
+async fn live_wait(
+    client: &LiveClient,
+    id: &str,
+    limit: std::time::Duration,
+) -> (TaskStatus, Option<Value>) {
+    let started = std::time::Instant::now();
+    loop {
+        let got = client
+            .get_task(GetTaskParams::new(id))
+            .await
+            .expect("tasks/get");
+        let status = got.task.task.status;
+        if status.is_terminal() {
+            let value = match got.task.payload {
+                TaskPayload::Completed { result } => {
+                    let result: CallToolResult =
+                        serde_json::from_value(Value::Object(result)).expect("CallToolResult");
+                    Some(json_of(&result))
+                }
+                _ => None,
+            };
+            return (status, value);
+        }
+        assert!(
+            started.elapsed() < limit,
+            "task {id} still {status:?} after {limit:?}"
+        );
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    }
+}
+
+async fn live_task(
+    client: &LiveClient,
+    arguments: Value,
+    limit: std::time::Duration,
+) -> (TaskStatus, Option<Value>) {
+    let id = live_start(client, arguments).await;
+    live_wait(client, &id, limit).await
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
+async fn live_followed_scans_end_by_burp_state() {
+    let (_, url) = live_env();
+    let client = live_client().await;
+    let scans = [
+        (
+            json!({"do": "scanner.start_audit", "urls": [url], "audit_mode": "light"}),
+            15,
+        ),
+        (json!({"do": "scanner.start_crawl", "urls": [url]}), 30),
+    ];
+    for (arguments, minutes) in scans {
+        let limit = std::time::Duration::from_secs(minutes * 60);
+        let (status, value) = live_task(&client, arguments.clone(), limit).await;
+        assert_eq!(status, TaskStatus::Completed, "{arguments}");
+        let value = value.expect("result");
+        println!("{}: status {}", arguments["do"], value["status"]);
+        assert!(
+            matches!(value["ended_by"].as_str(), Some("status" | "idle")),
+            "{value}"
+        );
+    }
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
+async fn live_cancelling_a_followed_turbo_run_stops_it() {
+    let (_, url) = live_env();
+    let host = url::Url::parse(&url)
+        .expect("RAIJIN_LIVE_URL")
+        .host_str()
+        .expect("host")
+        .to_owned();
+    let client = live_client().await;
+    let script = "def queueRequests(target, wordlists):\n    engine = RequestEngine(endpoint=target.endpoint, concurrentConnections=1, requestsPerConnection=1)\n    for i in range(100000):\n        engine.queue(target.req, str(i))\n\ndef handleResponse(req, interesting):\n    pass\n";
+    let id = live_start(
+        &client,
+        json!({
+            "do": "turbo_run.start",
+            "endpoint": url,
+            "base_request": format!("GET /?x=%s HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+            "script": script,
+        }),
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    client
+        .cancel_task(CancelTaskParams::new(id.clone()))
+        .await
+        .expect("tasks/cancel");
+    let (status, _) = live_wait(&client, &id, std::time::Duration::from_secs(30)).await;
+    assert_eq!(status, TaskStatus::Cancelled);
+
+    let started = std::time::Instant::now();
+    loop {
+        let runs = json_of(&live_call(&client, json!({"do": "turbo_run.list"})).await);
+        let first = runs.get("runs").unwrap_or(&runs)[0].clone();
+        if first["status"] != "running" {
+            break;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(30),
+            "the run still runs after the task was cancelled: {first}"
+        );
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
+async fn live_burp_agrees_with_the_bcheck_check() {
+    let client = live_client().await;
+    let fixtures = std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../bcheck/tests/fixtures"
+    ));
+    let read = |dir: &str| -> Vec<(String, String)> {
+        let mut files: Vec<(String, String)> = std::fs::read_dir(fixtures.join(dir))
+            .expect("fixtures")
+            .map(|e| {
+                let path = e.expect("entry").path();
+                let name = path
+                    .file_name()
+                    .expect("name")
+                    .to_string_lossy()
+                    .into_owned();
+                (name, std::fs::read_to_string(&path).expect("fixture"))
+            })
+            .collect();
+        files.sort();
+        files
+    };
+
+    for (name, script) in read("valid") {
+        let imported = live_call(
+            &client,
+            json!({"do": "custom_check.bcheck_import", "script": script}),
+        )
+        .await;
+        assert_ne!(imported.is_error, Some(true), "{name}: {}", text(&imported));
+        let imported = json_of(&imported);
+        assert_eq!(
+            imported["status"], "deployed",
+            "{name}: Burp refused it: {imported}"
+        );
+        let removed = live_call(
+            &client,
+            json!({"do": "custom_check.bcheck_remove", "id": imported["id"]}),
+        )
+        .await;
+        assert_ne!(removed.is_error, Some(true), "{name}: {}", text(&removed));
+    }
+
+    for (name, script) in read("invalid") {
+        let gated = envelope(
+            &live_call(
+                &client,
+                json!({"do": "custom_check.bcheck_import", "script": script}),
+            )
+            .await,
+        );
+        assert_eq!(gated["code"], "invalid_arguments", "{name}: {gated}");
+        let burp = live_call(
+            &client,
+            json!({"do": "custom_check.bcheck_import", "script": script, "validate": false}),
+        )
+        .await;
+        let refused = burp.is_error == Some(true) || json_of(&burp)["status"] != "deployed";
+        assert!(
+            refused,
+            "{name}: Burp loaded it without errors: {}",
+            text(&burp)
+        );
+    }
+
+    let templates =
+        json_of(&live_call(&client, json!({"do": "custom_check.bcheck_templates"})).await);
+    for template in templates["templates"].as_array().expect("templates") {
+        let example = template["example"].as_str().expect("example");
+        let report = bcheck::check(example);
+        assert!(report.valid, "{}: {:?}", template["name"], report.errors);
+    }
+
+    let definitions = [
+        json!({"type": "passive_response", "match_pattern": "secret"}),
+        json!({"type": "passive_request", "match_pattern": "secret"}),
+        json!({"type": "insertion_point", "payloads": ["'\""], "response_match_pattern": "SQL syntax"}),
+        json!({"type": "host_level", "path": "/.git/HEAD", "response_match_pattern": "ref:"}),
+        json!({"type": "path_level"}),
+        json!({"type": "collaborator"}),
+    ];
+    for mut definition in definitions {
+        definition["do"] = json!("custom_check.bcheck_dry_run");
+        let dry = json_of(&live_call(&client, definition.clone()).await);
+        let script = dry["script"].as_str().expect("script");
+        let report = bcheck::check(script);
+        assert!(report.valid, "{definition}: {:?}\n{script}", report.errors);
+    }
     client.cancel().await.expect("close");
 }

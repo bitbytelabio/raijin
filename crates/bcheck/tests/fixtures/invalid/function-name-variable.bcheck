@@ -1,0 +1,15 @@
+metadata:
+    language: v2-beta
+    name: "Function name as variable"
+    description: "Declares a variable named like a function"
+    author: "Raijin"
+
+define:
+    md5 = "x"
+
+given response then
+    if {md5} in {latest.response.body} then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

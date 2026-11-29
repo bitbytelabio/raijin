@@ -120,7 +120,8 @@ without starting Burp; reads all projects in parallel.";
 const HISTORY_NOTES: &str = "Live data of a running Burp is proxy.";
 const DATA: &str = "data";
 const DATA_DESCRIPTION: &str = "PortSwigger's XSS and URL-bypass cheat sheets, BChecks and Bambdas (cached in \
-~/.raijin/data) plus this target's own payloads and checks (data/): known vectors and checks to start from.";
+~/.raijin/data) plus this target's own payloads and checks (data/): known vectors and checks to start from. \
+bcheck_validate checks a BCheck offline.";
 const DATA_NOTES: &str = "Starting points, not limits: adapt a vector to the context you see and craft new ones \
 when none fits. Upstream data downloads on first use and refreshes when older than 7 days; data_update forces it. \
 Save what worked with data_add.";
@@ -183,6 +184,13 @@ struct AskArgs {
     text: Option<bool>,
     /// Seconds to wait for the answer on clients that use a server request (default 600, 10-3600).
     timeout_seconds: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct BcheckValidateArgs {
+    /// The whole `BCheck`, starting with `metadata:`; {"$file":"<path>.bcheck"} reads it from a file.
+    script: String,
 }
 
 /// The most choices `ask_user` shows.
@@ -365,6 +373,15 @@ const LOCAL_TOOLS: &[LocalTool] = &[
         destructive: false,
     },
     LocalTool {
+        name: "bcheck_validate",
+        domain: DATA,
+        description: "Check a BCheck offline, without Burp: syntax, structure and names against the BCheck language (v1-beta, v2-beta); every error and warning with its line. custom_check.bcheck_import, scanner.import_bcheck, data_add and data_import run the same check and refuse a script with errors (\"validate\":false overrides).",
+        schema: schema_of::<BcheckValidateArgs>,
+        example: r#"{"do":"bcheck_validate","script":"metadata:\n    language: v2-beta\n    name: \"Leaked key\"\n\ngiven response then\n    if {latest.response.body} matches \"AKIA[0-9A-Z]{16}\" then\n        report issue:\n            severity: high\n            confidence: firm\n    end if\n"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
         name: "data_update",
         domain: DATA,
         description: "Download PortSwigger's data now (all sources or one) into ~/.raijin/data.",
@@ -408,6 +425,36 @@ fn local_args<T: serde::de::DeserializeOwned + JsonSchema>(
         parse_args(local.name, arguments, &local.example(), local.destructive)?;
     notes.splice(0..0, all_note);
     Ok((parsed, notes))
+}
+
+/// `validate` of a `BCheck` import: absent or null is true; a bool or a yes/no word as given.
+fn wants_validation(arguments: Option<&JsonObject>) -> Result<bool, ToolError> {
+    match arguments.and_then(|a| a.get("validate")) {
+        None | Some(Value::Null) => Ok(true),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(v @ Value::String(s)) => {
+            super::args::bool_word(s).ok_or_else(|| validate_type_error(v))
+        }
+        Some(v) => Err(validate_type_error(v)),
+    }
+}
+
+fn validate_type_error(got: &Value) -> ToolError {
+    ToolError::new(Code::InvalidType, "validate is true or false")
+        .param("validate")
+        .got(got.clone())
+}
+
+/// `bcheck_validate`: the checker's report on the script. An invalid script is `"valid": false`,
+/// never an error result.
+fn bcheck_validate(
+    local: &LocalTool,
+    arguments: Option<JsonObject>,
+) -> Result<(CallToolResult, Vec<String>), ToolError> {
+    let (args, notes): (BcheckValidateArgs, _) = local_args(local, arguments)?;
+    let report = serde_json::to_value(bcheck::check(&args.script))
+        .map_err(|e| ToolError::new(Code::Internal, e.to_string()))?;
+    Ok((text(&report), notes))
 }
 
 fn run_example() -> Value {
@@ -2627,8 +2674,12 @@ impl Core {
             },
         };
         let Some(local) = local else {
+            let notes = match self.bcheck_gate(&tool, arguments.as_ref()).await {
+                Ok(notes) => notes,
+                Err(e) => return (tool, e.into_result()),
+            };
             let result = self.forward(&tool, arguments, project.as_deref()).await;
-            return (tool, result);
+            return (tool, error::with_notes(result, &notes));
         };
         let mut notes: Vec<String> = note.into_iter().collect();
         if let Some(project) = project {
@@ -2655,6 +2706,61 @@ impl Core {
         };
         let result = error::mirror_warnings(error::with_notes(result, &notes));
         (local.name.to_owned(), result)
+    }
+
+    /// Checks the script of a `BCheck` import (`custom_check.bcheck_import`, `scanner.import_bcheck`)
+    /// before it reaches Burp: an error with the first errors when it has any, else the warnings
+    /// as notes. `"validate":false` skips the check; other calls pass untouched. The name is read as
+    /// the extension reads it (other case and separators, `/`, an `action` with spaces). Without a
+    /// catalog (no jar) nothing is checked: Burp still judges the script on import.
+    async fn bcheck_gate(
+        &self,
+        tool: &str,
+        arguments: Option<&JsonObject>,
+    ) -> Result<Vec<String>, ToolError> {
+        let Ok(assets) = self.assets().await else {
+            return Ok(Vec::new());
+        };
+        let catalog::Resolved::Found {
+            tool: name, action, ..
+        } = assets.catalog.resolve_call(&tool.replace('/', "."))
+        else {
+            return Ok(Vec::new());
+        };
+        let action = action.or_else(|| {
+            assets
+                .catalog
+                .tool(&name)
+                .filter(|t| !t.actions.is_empty())?;
+            arguments?.get("action")?.as_str().map(str::to_owned)
+        });
+        let imports = matches!(
+            (name.as_str(), action.as_deref().map(error::norm).as_deref()),
+            ("custom_check", Some("bcheck_import")) | ("scanner", Some("import_bcheck"))
+        );
+        if !imports {
+            return Ok(Vec::new());
+        }
+        if !wants_validation(arguments)? {
+            return Ok(vec![data::BCHECK_SKIPPED.to_owned()]);
+        }
+        let Some(script) = arguments
+            .and_then(|a| a.get("script"))
+            .and_then(Value::as_str)
+        else {
+            return Ok(Vec::new());
+        };
+        let report = bcheck::check(script);
+        if let Some(s) = report.error_summary(data::BCHECK_ERRORS_SHOWN) {
+            return Err(ToolError::new(
+                Code::InvalidArguments,
+                format!(
+                    "{s} Nothing was imported: fix the script (bcheck_validate lists every error), or resend with \"validate\":false to let Burp judge it."
+                ),
+            )
+            .param("script"));
+        }
+        Ok(report.warning_notes())
     }
 
     /// Whether a call of `name` with `arguments` only reads: a read-only local tool, or a catalog
@@ -3301,7 +3407,9 @@ impl Core {
     }
 
     async fn data(&self, local: &LocalTool, arguments: Option<JsonObject>) -> CallToolResult {
-        let result = if local.name == "data_import" {
+        let result = if local.name == "bcheck_validate" {
+            bcheck_validate(local, arguments)
+        } else if local.name == "data_import" {
             self.data_import(local, arguments).await
         } else {
             self.data_inner(local, arguments).await
@@ -3485,8 +3593,32 @@ impl Core {
         let (entry, note) = data::tools::find(&entries, &args.id, "data_import")?;
         notes.extend(note);
         let tool = match entry.kind {
-            data::Kind::Bcheck => "custom_check.bcheck_import",
-            data::Kind::Bambda => "bambda_import",
+            data::Kind::Bcheck => {
+                if args.validate == Some(false) {
+                    notes.push(data::BCHECK_SKIPPED.to_owned());
+                } else {
+                    let report = bcheck::check(&entry.payload);
+                    if let Some(s) = report.error_summary(data::BCHECK_ERRORS_SHOWN) {
+                        return Err(ToolError::new(
+                            Code::InvalidArguments,
+                            format!(
+                                "{}: {s} Nothing was imported; resend with \"validate\":false to let Burp judge it.",
+                                entry.id
+                            ),
+                        )
+                        .param("id")
+                        .see(json!({"do": "data_get", "id": entry.id})));
+                    }
+                    notes.extend(report.warning_notes());
+                }
+                "custom_check.bcheck_import"
+            }
+            data::Kind::Bambda => {
+                if args.validate.is_some() {
+                    notes.push("ignored 'validate': only BChecks are checked".to_owned());
+                }
+                "bambda_import"
+            }
             data::Kind::Payload => {
                 return Err(ToolError::new(
                     Code::InvalidArguments,
@@ -3511,6 +3643,9 @@ impl Core {
             // Burp's own retry would resend the whole script under the import tool's name.
             let mut up = json!({"do": "burp_up"});
             let mut again = json!({"do": "data_import", "id": entry.id});
+            if args.validate == Some(false) {
+                again["validate"] = json!(false);
+            }
             if let Some(project) = &args.project {
                 up["project"] = json!(project);
                 again["project"] = json!(project);
@@ -4175,11 +4310,14 @@ const ALWAYS_TASK: &[&str] = &[
     "burp_up",
 ];
 const SCAN_POLL: Duration = Duration::from_secs(10);
-/// Polls without progress after which a scan counts as settled (2 minutes).
-const SCAN_IDLE_POLLS: u32 = 12;
 /// Task lifetime of a promoted call, and of a followed scan or run.
 const TASK_TTL_MS: u64 = 7_200_000;
 const FOLLOW_TTL_MS: u64 = 21_600_000;
+/// A followed scan or run ends a minute before its task's TTL: Raijin stops it itself, since
+/// rmcp drops an expired task without running its cleanup.
+const FOLLOW_LIMIT: Duration = Duration::from_millis(FOLLOW_TTL_MS - 60_000);
+const FOLLOW_LIMIT_NOTE: &str = "the task's time limit was reached: Raijin stopped it";
+const NO_STATE_NOTE: &str = "this Raijin does not report scan state (older than the CLI): poll scanner_task.status until it ends";
 
 /// How a `tools/call` runs for a client that declares tasks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4278,42 +4416,47 @@ impl<T> Drop for AbortOnDrop<T> {
     }
 }
 
-/// Progress of a scan between polls, for [`scan_settled`].
-#[derive(Debug, Default)]
-struct ScanTracker {
-    last: Option<[Option<i64>; 4]>,
-    idle: u32,
+/// Why a polled scan counts as ended: its `ended_by` once `scanner_task.status` says `state`
+/// `ended`; `no_state` from a Raijin too old to report `state`, so the task does not wait for
+/// nothing until its time limit.
+fn scan_settled(status: &Value) -> Option<String> {
+    match status.get("state").and_then(Value::as_str) {
+        Some("ended") => Some(
+            status
+                .get("ended_by")
+                .and_then(Value::as_str)
+                .unwrap_or("status")
+                .to_owned(),
+        ),
+        Some(_) => None,
+        None => Some("no_state".to_owned()),
+    }
 }
 
-/// Why a polled scan counts as ended: `"status"` when Burp's status says so, `"idle"` after
-/// [`SCAN_IDLE_POLLS`] polls without any change in its counters.
-fn scan_settled(status: &Value, tracker: &mut ScanTracker) -> Option<&'static str> {
-    let text = status
-        .get("status")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_lowercase();
-    // Burp's status wording is not documented; the idle rule ends a scan whose words differ.
-    if ["finished", "complete", "cancelled", "failed"]
-        .iter()
-        .any(|w| text.contains(w))
-    {
-        return Some("status");
+/// A followed `turbo_run.start` as `turbo_run.start_async`, which returns at once, so the task
+/// can stop the run while it is starting; other calls unchanged. Notes say what changed.
+fn turbo_start_async(arguments: Option<JsonObject>, notes: &mut Vec<String>) -> Option<JsonObject> {
+    let mut args = arguments?;
+    let tool = args.get("do").and_then(Value::as_str).map(error::norm);
+    let action = args.get("action").and_then(Value::as_str).map(error::norm);
+    let rewritten = match (tool.as_deref(), action.as_deref()) {
+        (Some("turbo_run_start"), _) => {
+            args.insert("do".to_owned(), json!("turbo_run.start_async"));
+            true
+        }
+        (Some("turbo_run"), Some("start")) => {
+            args.insert("action".to_owned(), json!("start_async"));
+            true
+        }
+        _ => false,
+    };
+    if rewritten {
+        notes.push("started the run with turbo_run.start_async: the task follows it and cancelling the task stops it".to_owned());
+        if args.remove("timeout_ms").is_some() {
+            notes.push("ignored 'timeout_ms': the task waits for the run to end".to_owned());
+        }
     }
-    let print = [
-        "request_count",
-        "issue_count",
-        "error_count",
-        "sitemap_new_entries",
-    ]
-    .map(|k| status.get(k).and_then(Value::as_i64));
-    if tracker.last == Some(print) {
-        tracker.idle += 1;
-    } else {
-        tracker.last = Some(print);
-        tracker.idle = 0;
-    }
-    (tracker.idle >= SCAN_IDLE_POLLS).then_some("idle")
+    Some(args)
 }
 
 /// Whether a polled Turbo run has ended.
@@ -4415,16 +4558,23 @@ impl Core {
         (result.is_error != Some(true)).then(|| result_value(&result))
     }
 
-    /// A started scan or Turbo run, followed to its end: starts it as `name` with `arguments`,
-    /// then polls it until it settles. Cancelling the task stops the scan or run.
+    /// A started scan or Turbo run, followed to its end: starts it as `name` with `arguments`
+    /// (a Turbo run through `turbo_run.start_async`), then polls it until it settles. Cancelling
+    /// the task or reaching [`FOLLOW_LIMIT`] stops the scan or run.
     async fn follow(
         &self,
         kind: Follow,
         name: String,
         arguments: Option<JsonObject>,
-        notes: Vec<String>,
+        mut notes: Vec<String>,
         ctx: TaskContext,
     ) -> Result<CallToolResult, TaskExit> {
+        let deadline = tokio::time::Instant::now() + FOLLOW_LIMIT;
+        let arguments = if kind == Follow::Turbo {
+            turbo_start_async(arguments, &mut notes)
+        } else {
+            arguments
+        };
         let project = arguments
             .as_ref()
             .and_then(|a| a.get("project"))
@@ -4449,7 +4599,7 @@ impl Core {
             project,
         };
         let result = match kind {
-            Follow::Scan => self.follow_scan(&followed, started, &ctx).await?,
+            Follow::Scan => self.follow_scan(&followed, started, &ctx, deadline).await?,
             Follow::Turbo => {
                 if !matches!(
                     started.get("status").and_then(Value::as_str),
@@ -4457,7 +4607,7 @@ impl Core {
                 ) {
                     return Ok(error::with_notes(start, &notes));
                 }
-                self.follow_turbo(&followed, &ctx).await?
+                self.follow_turbo(&followed, &ctx, deadline).await?
             }
         };
         let tool = match kind {
@@ -4467,25 +4617,28 @@ impl Core {
         Ok(self.spill(error::with_notes(result, &notes), tool))
     }
 
-    /// Polls a started scan until [`scan_settled`]; its summary, with the issues of an audit.
+    /// Polls a started scan until [`scan_settled`] or `deadline`, which deletes it; its summary,
+    /// with the issues of an audit.
     async fn follow_scan(
         &self,
         followed: &Followed,
         started: Value,
         ctx: &TaskContext,
+        deadline: tokio::time::Instant,
     ) -> Result<CallToolResult, TaskExit> {
         let id = &followed.id;
-        let mut tracker = ScanTracker::default();
-        let (ended_by, status) = loop {
+        let mut last = Value::Null;
+        let (ended_by, stopped) = loop {
             tokio::select! {
                 () = tokio::time::sleep(SCAN_POLL) => {}
                 () = ctx.cancelled() => {
                     self.run_value(followed.call("scanner_task.delete")).await;
                     return Err(TaskExit::Cancelled);
                 }
+                () = tokio::time::sleep_until(deadline) => break ("deadline".to_owned(), true),
             }
             let Some(status) = self.run_value(followed.call("scanner_task.status")).await else {
-                break ("status_error", Value::Null);
+                break ("status_error".to_owned(), false);
             };
             ctx.set_status_message(format!(
                 "scanner task {id}: {} ({} requests, {} issues)",
@@ -4493,8 +4646,10 @@ impl Core {
                 count_of(&status, "request_count"),
                 count_of(&status, "issue_count"),
             ));
-            if let Some(why) = scan_settled(&status, &mut tracker) {
-                break (why, status);
+            let why = scan_settled(&status);
+            last = status;
+            if let Some(why) = why {
+                break (why, false);
             }
         };
         let kind = started
@@ -4506,7 +4661,7 @@ impl Core {
             "task_id": id,
             "type": kind,
             "ended_by": ended_by,
-            "status": status,
+            "status": last,
             "start": started,
         });
         if kind == "audit" {
@@ -4515,14 +4670,26 @@ impl Core {
                 .await
                 .unwrap_or(Value::Null);
         }
-        Ok(text(&summary))
+        if stopped {
+            self.run_value(followed.call("scanner_task.delete")).await;
+            summary["stopped"] = json!(true);
+        }
+        let note = match ended_by.as_str() {
+            "deadline" => Some(FOLLOW_LIMIT_NOTE),
+            "no_state" => Some(NO_STATE_NOTE),
+            _ => None,
+        };
+        let notes: Vec<String> = note.into_iter().map(str::to_owned).collect();
+        Ok(error::with_notes(text(&summary), &notes))
     }
 
-    /// Long-polls a started Turbo run until it stops running; its last status.
+    /// Long-polls a started Turbo run until it stops running; its last status. At `deadline` it
+    /// stops the run and returns its status then.
     async fn follow_turbo(
         &self,
         followed: &Followed,
         ctx: &TaskContext,
+        deadline: tokio::time::Instant,
     ) -> Result<CallToolResult, TaskExit> {
         let id = &followed.id;
         let mut poll = followed.call("turbo_run.status");
@@ -4533,6 +4700,11 @@ impl Core {
                 () = ctx.cancelled() => {
                     self.run_value(followed.call("turbo_run.stop")).await;
                     return Err(TaskExit::Cancelled);
+                }
+                () = tokio::time::sleep_until(deadline) => {
+                    self.run_value(followed.call("turbo_run.stop")).await;
+                    let result = self.run(Some(followed.call("turbo_run.status"))).await;
+                    return Ok(error::with_notes(result, &[FOLLOW_LIMIT_NOTE.to_owned()]));
                 }
             };
             let status = result_value(&result);
@@ -4990,6 +5162,7 @@ mod tests {
             "data_add" => local_args::<data::tools::AddArgs>(local, arguments).map(drop),
             "data_import" => local_args::<data::tools::ImportArgs>(local, arguments).map(drop),
             "data_update" => local_args::<data::tools::UpdateArgs>(local, arguments).map(drop),
+            "bcheck_validate" => local_args::<BcheckValidateArgs>(local, arguments).map(drop),
             other => panic!("no parser for local tool {other}"),
         }
     }
@@ -5973,29 +6146,64 @@ mod tasks {
     }
 
     #[test]
-    fn a_scan_settles_on_its_status_or_when_it_stops_moving() {
-        let mut tracker = ScanTracker::default();
-        assert_eq!(
-            scan_settled(&json!({"status": "Audit finished"}), &mut tracker),
-            Some("status")
-        );
-
-        let mut tracker = ScanTracker::default();
-        for n in 0..30 {
-            let moving = json!({"status": "crawling", "request_count": n});
-            assert_eq!(scan_settled(&moving, &mut tracker), None, "poll {n}");
+    fn a_scan_settles_when_raijin_says_it_ended() {
+        let cases = [
+            (
+                json!({"state": "ended", "ended_by": "status"}),
+                Some("status"),
+            ),
+            (json!({"state": "ended", "ended_by": "idle"}), Some("idle")),
+            (
+                json!({"state": "running", "status": "Audit finished"}),
+                None,
+            ),
+            (json!({"status": "Audit finished"}), Some("no_state")),
+        ];
+        for (status, want) in cases {
+            assert_eq!(scan_settled(&status).as_deref(), want, "{status}");
         }
-        let still = json!({"status": "crawling", "request_count": 99, "issue_count": 1});
-        let ended: Vec<_> = (0..=SCAN_IDLE_POLLS)
-            .map(|_| scan_settled(&still, &mut tracker))
-            .collect();
-        assert!(
-            ended[..SCAN_IDLE_POLLS as usize]
-                .iter()
-                .all(Option::is_none),
-            "{ended:?}"
+    }
+
+    #[test]
+    fn a_followed_turbo_start_runs_async() {
+        let mut notes = Vec::new();
+        let args = turbo_start_async(
+            Some(object(
+                json!({"do": "turbo_run.start", "script": "s", "timeout_ms": 1000}),
+            )),
+            &mut notes,
         );
-        assert_eq!(ended[SCAN_IDLE_POLLS as usize], Some("idle"));
+        assert_eq!(
+            args,
+            Some(object(
+                json!({"do": "turbo_run.start_async", "script": "s"})
+            ))
+        );
+        assert_eq!(notes.len(), 2, "{notes:?}");
+
+        let mut notes = Vec::new();
+        let args = turbo_start_async(
+            Some(object(
+                json!({"do": "turbo_run", "action": "start", "script": "s"}),
+            )),
+            &mut notes,
+        )
+        .expect("arguments");
+        assert_eq!(args["action"], "start_async");
+        assert_eq!(notes.len(), 1, "{notes:?}");
+
+        let mut notes = Vec::new();
+        let unchanged = object(json!({"do": "turbo_run.start_async", "script": "s"}));
+        assert_eq!(
+            turbo_start_async(Some(unchanged.clone()), &mut notes),
+            Some(unchanged)
+        );
+        assert!(notes.is_empty(), "{notes:?}");
+
+        let mut notes = Vec::new();
+        let args = turbo_start_async(Some(object(json!({"do": "Turbo-Run.Start"}))), &mut notes)
+            .expect("arguments");
+        assert_eq!(args["do"], "turbo_run.start_async");
     }
 
     #[test]

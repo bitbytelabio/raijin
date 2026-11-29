@@ -1,0 +1,14 @@
+metadata:
+    language: v2-beta
+    name: "Send in response"
+    description: "Sends a request where there is none to resend"
+    author: "Raijin"
+
+given response then
+    send request:
+        method: "OPTIONS"
+    if {latest.response.headers} matches "Allow" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

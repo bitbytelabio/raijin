@@ -6,7 +6,7 @@ Raijin builds it as a library for the `browser` tool of `raijin mcp` and runs it
 Changes from upstream:
 
 1. Removed the modules a library does not need: src/main.rs, src/chat.rs, src/doctor/,
-   src/mcp.rs, src/skills.rs, src/upgrade.rs, src/test_utils.rs, src/native/e2e_tests.rs,
+   src/mcp.rs, src/skills.rs, src/upgrade.rs, src/native/e2e_tests.rs,
    src/native/parity_tests.rs, src/native/test_fixtures/, and their `mod` lines in
    src/native/mod.rs.
 2. Added src/lib.rs, which declares the remaining modules and exposes `commands`, `flags`
@@ -19,8 +19,9 @@ Changes from upstream:
 5. `DaemonState::new` (src/native/actions.rs) and `MemStore` (src/session_settings/store.rs,
    re-exported from src/session_settings/mod.rs) are no longer test-only, so a session can be
    created in-process with its security settings kept in memory.
-6. Cargo.toml: added `publish = false`, `autobins = false` and a `[lib]` section; removed
-   `[dev-dependencies]`, every `[profile.*]` section and the crates.io metadata fields that
-   point outside this directory.
+6. Cargo.toml: added `publish = false`, `autobins = false` and a `[lib]` section (`test = false`,
+   so `cargo test` skips the vendored tests); removed every `[profile.*]` section and the
+   crates.io metadata fields that point outside this directory. `[dev-dependencies]` is kept
+   (`tempfile`, tokio `test-util`) so `cargo clippy --all-targets` builds the vendored tests.
 7. src/native/element.rs: `BLOCKER_AT_JS` and `intercepted_error` are `pub` instead of
    `pub(crate)`, so raijin's Motion input refuses a covered target the way `click` does.

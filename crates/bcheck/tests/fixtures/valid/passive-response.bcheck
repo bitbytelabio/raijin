@@ -1,0 +1,15 @@
+metadata:
+    language: v2-beta
+    name: "Debug banner"
+    description: "Reports responses that show a framework debug banner"
+    author: "Raijin"
+    tags: "passive", "info-disclosure"
+
+given response then
+    if {latest.response.body} matches "(?i)debug mode is on" and not({latest.response.status_code} is "404") then
+        report issue:
+            severity: low
+            confidence: firm
+            detail: "The response shows a debug banner."
+            remediation: "Turn debug mode off in production."
+    end if

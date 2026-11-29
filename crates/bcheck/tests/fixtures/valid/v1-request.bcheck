@@ -1,0 +1,24 @@
+metadata:
+    language: v1-beta
+    name: "X-Forwarded-Host reflected"
+    description: "Sends X-Forwarded-Host with a random host and looks for it in the response"
+    author: "Raijin"
+    tags: "active", "cache"
+
+define:
+    canary = `{random_str(12)}.example`
+
+given request then
+    send request:
+        method: "GET"
+        appending queries: `cb={random_str(6)}`
+        replacing headers:
+            "X-Forwarded-Host": {canary}
+
+    if {canary} in {latest.response.body} then
+        report issue:
+            severity: medium
+            confidence: tentative
+            detail: `The response reflects the X-Forwarded-Host value {canary}.`
+            remediation: "Do not build URLs from X-Forwarded-Host."
+    end if

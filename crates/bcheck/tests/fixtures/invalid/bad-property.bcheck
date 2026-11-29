@@ -1,0 +1,12 @@
+metadata:
+    language: v2-beta
+    name: "Bad property"
+    description: "Reads a response property that does not exist"
+    author: "Raijin"
+
+given response then
+    if {latest.response.status} is "500" then
+        report issue:
+            severity: low
+            confidence: firm
+    end if

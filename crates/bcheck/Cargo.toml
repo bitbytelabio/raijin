@@ -1,0 +1,15 @@
+[package]
+name = "bcheck"
+description = "Checks Burp Scanner BChecks (language v1-beta, v2-beta) offline: a pest grammar plus the language's structure rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+pest.workspace = true
+pest_derive.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

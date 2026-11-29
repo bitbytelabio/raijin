@@ -1,0 +1,25 @@
+metadata:
+    language: v2-beta
+    name: "Server status page exposed"
+    description: "Requests /server-status and looks for Apache's status page"
+    author: "Raijin"
+    tags: "active", "exposure"
+
+given host then
+    send request called status:
+        `GET /server-status HTTP/1.1
+         Host: {base.request.url.host}
+         User-Agent: {user_agent}
+         Accept: */*
+
+`
+
+    if {status.response.status_code} is "200"
+        and {status.response.body} matches "Apache Server Status"
+        and not({status.response.body} matches "(?i)<form") then
+        report issue:
+            severity: medium
+            confidence: firm
+            detail: "Apache's server-status page answers without authentication."
+            remediation: "Restrict /server-status to administrators."
+    end if

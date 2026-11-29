@@ -293,6 +293,10 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("skills/scanner-audit/SKILL.md"),
     ),
     (
+        "custom-checks",
+        include_str!("skills/custom-checks/SKILL.md"),
+    ),
+    (
         "turbo-scripting",
         include_str!("skills/turbo-scripting/SKILL.md"),
     ),
@@ -395,6 +399,11 @@ const BUNDLED_FILES: &[(&str, &str, &str)] = &[
     ),
     (
         "webapp-testing",
+        "references/object-boundary-logic.md",
+        include_str!("skills/webapp-testing/references/object-boundary-logic.md"),
+    ),
+    (
+        "webapp-testing",
         "references/access-bypass.md",
         include_str!("skills/webapp-testing/references/access-bypass.md"),
     ),
@@ -402,6 +411,11 @@ const BUNDLED_FILES: &[(&str, &str, &str)] = &[
         "webapp-testing",
         "references/session-binding.md",
         include_str!("skills/webapp-testing/references/session-binding.md"),
+    ),
+    (
+        "webapp-testing",
+        "references/session-binding-tokens.md",
+        include_str!("skills/webapp-testing/references/session-binding-tokens.md"),
     ),
     (
         "webapp-testing",
@@ -424,9 +438,67 @@ const BUNDLED_FILES: &[(&str, &str, &str)] = &[
         include_str!("skills/webapp-testing/references/file-handling.md"),
     ),
     (
-        "scanner-audit",
-        "references/custom-checks.md",
-        include_str!("skills/scanner-audit/references/custom-checks.md"),
+        "custom-checks",
+        "references/bcheck-language.md",
+        include_str!("skills/custom-checks/references/bcheck-language.md"),
+    ),
+    (
+        "custom-checks",
+        "references/scan-checks.md",
+        include_str!("skills/custom-checks/references/scan-checks.md"),
+    ),
+];
+
+/// Raijin Turbo's user docs (the extension's `turbo_docs` topics), served as files of the
+/// turbo-scripting playbook under `docs/`, so they read without a running Burp.
+const TURBO_DOCS: &[(&str, &str)] = &[
+    (
+        "docs/api-quickstart.md",
+        include_str!("../../../src/main/resources/turbo-docs/api-quickstart.md"),
+    ),
+    (
+        "docs/decorators.md",
+        include_str!("../../../src/main/resources/turbo-docs/decorators.md"),
+    ),
+    (
+        "docs/desync-techniques.md",
+        include_str!("../../../src/main/resources/turbo-docs/desync-techniques.md"),
+    ),
+    (
+        "docs/engines.md",
+        include_str!("../../../src/main/resources/turbo-docs/engines.md"),
+    ),
+    (
+        "docs/index.md",
+        include_str!("../../../src/main/resources/turbo-docs/index.md"),
+    ),
+    (
+        "docs/misc.md",
+        include_str!("../../../src/main/resources/turbo-docs/misc.md"),
+    ),
+    (
+        "docs/montoya-api-examples.md",
+        include_str!("../../../src/main/resources/turbo-docs/montoya-api-examples.md"),
+    ),
+    (
+        "docs/performance.md",
+        include_str!("../../../src/main/resources/turbo-docs/performance.md"),
+    ),
+    (
+        "docs/race-conditions.md",
+        include_str!("../../../src/main/resources/turbo-docs/race-conditions.md"),
+    ),
+    (
+        "docs/resources.md",
+        include_str!("../../../src/main/resources/turbo-docs/resources.md"),
+    ),
+    (
+        "docs/response-processing.md",
+        include_str!("../../../src/main/resources/turbo-docs/response-processing.md"),
+    ),
+    (
+        "docs/settings.md",
+        include_str!("../../../src/main/resources/turbo-docs/settings.md"),
     ),
 ];
 
@@ -473,6 +545,9 @@ pub fn skills() -> Vec<Skill> {
                     .filter(|(skill, ..)| *skill == name)
                     .map(|&(_, path, body)| (path, body)),
             );
+            if name == "turbo-scripting" {
+                files.extend_from_slice(TURBO_DOCS);
+            }
             Skill {
                 name,
                 description: front_matter(raw).1,
@@ -572,6 +647,22 @@ mod tests {
             on_disk, listed,
             "src/skills and BUNDLED/BUNDLED_FILES differ"
         );
+    }
+
+    #[test]
+    fn the_turbo_docs_are_bundled_whole() {
+        let dir = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../src/main/resources/turbo-docs"
+        ));
+        let on_disk: BTreeSet<String> = std::fs::read_dir(dir)
+            .expect("turbo-docs dir")
+            .map(|e| e.expect("entry").path())
+            .filter(|p| p.extension().is_some_and(|e| e == "md"))
+            .map(|p| format!("docs/{}", p.file_name().expect("name").to_string_lossy()))
+            .collect();
+        let bundled: BTreeSet<String> = TURBO_DOCS.iter().map(|(p, _)| (*p).to_owned()).collect();
+        assert_eq!(on_disk, bundled, "turbo-docs and TURBO_DOCS differ");
     }
 
     #[test]
