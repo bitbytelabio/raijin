@@ -53,12 +53,11 @@ without Burp.
 - Where actions run: no `send request` in `given response`; `send payload` and
   `insertion_point_base_value` only in `given ... insertion point`.
 - Names and properties: undeclared variables, reserved names (`base`, `latest`, function names),
-  properties that requests and responses do not have, `define:` values inside `run for each:`, function
-  argument counts, `random_str` lengths.
+  properties that requests and responses do not have, function argument counts, `random_str` lengths.
 - `v1-beta` limits: `given path`, `report issue and continue`, `name:` in an issue and `query_string` need
   `v2-beta`.
 - Warnings: no `description:`/`author:`, a `passive` tag on a check that sends requests, Collaborator
-  interactions without `generate_collaborator_address()`.
+  interactions without `generate_collaborator_address()`, `define:` values inside `run for each:`.
 
 It does not check Java regexes or what a check finds: the dry run and a narrow audit do.
 

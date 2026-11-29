@@ -1321,7 +1321,7 @@ async fn live_cancelling_a_followed_turbo_run_stops_it() {
         .expect("host")
         .to_owned();
     let client = live_client().await;
-    let script = "def queueRequests(target, wordlists):\n    engine = RequestEngine(endpoint=target.endpoint, concurrentConnections=1, requestsPerConnection=1)\n    for i in range(100000):\n        engine.queue(target.req, str(i))\n\ndef handleResponse(req, interesting):\n    pass\n";
+    let script = "def queueRequests(target, wordlists):\n    engine = RequestEngine(endpoint=target.endpoint, engine=Engine.THREADED, concurrentConnections=1, requestsPerConnection=1)\n    for i in range(100000):\n        engine.queue(target.req, str(i))\n\ndef handleResponse(req, interesting):\n    pass\n";
     let id = live_start(
         &client,
         json!({

@@ -17,7 +17,6 @@ const INVALID: &[(&str, usize, &str)] = &[
     ("function-name-variable.bcheck", 8, "reserved"),
     ("two-given.bcheck", 14, "the end of the script"),
     ("random-str-range.bcheck", 9, "random_str"),
-    ("define-in-run-for-each.bcheck", 11, "define:"),
 ];
 
 /// File, line of a warning, text it contains.
@@ -29,6 +28,7 @@ const WARN: &[(&str, usize, &str)] = &[
         "generate_collaborator_address",
     ),
     ("no-author.bcheck", 1, "author"),
+    ("define-in-run-for-each.bcheck", 11, "define:"),
 ];
 
 fn fixtures(dir: &str) -> Vec<(String, String)> {

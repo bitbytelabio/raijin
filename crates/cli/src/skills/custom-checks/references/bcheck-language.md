@@ -66,7 +66,8 @@ A request value has `.request` and `.response`. `.request` has `method`, `url`, 
 `protocol`, `host`, `port`, `path`, `file`, `query`: `{base.request.url.path}`,
 `{probe.response.status_code}`. `{probe}` alone compares the whole exchange.
 
-`run for each:` values cannot use `define:` variables.
+Keep `define:` variables out of `run for each:` values: Burp loads such a script, but the checker warns,
+since a scan may not resolve them there.
 
 ## Functions
 

@@ -321,9 +321,11 @@ fn check_reference(
         ));
     }
     if in_each && names.defines.contains(root) {
-        found.errors.push(at(
+        found.warnings.push(at(
             pair,
-            format!("`{root}` comes from `define:`, which `run for each:` cannot use"),
+            format!(
+                "`{root}` comes from `define:`: Burp loads it in `run for each:`, but check in a scan that it resolves there"
+            ),
         ));
     }
     if root == "base" || root == "latest" || names.requests.contains(root) {
