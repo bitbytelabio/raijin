@@ -8,8 +8,8 @@ browser hangs.
 ## Hold and edit live traffic
 `run {"do":"proxy_intercept.hold","target":"both","match_host":"<host>","in_scope_only":true}` parks proxied
 requests and/or responses (`target` is `request`, `response` or `both`; filters `match_host`, `match_url`,
-`match_method`, `in_scope_only`) just before they are sent, after Burp's Intercept tab and the proxy rules,
-so what you edit is what goes on the wire.
+`match_method`, `in_scope_only`) as Burp receives them, after the proxy rules and before Burp's Intercept tab;
+a drop stops the message in Burp.
 
 - `run {"do":"proxy_intercept.list_held","wait_seconds":10}` lists them with an `id` and `expires_in_ms`.
 - `run {"do":"proxy_intercept.forward","id":"<id>"}` sends one as it is, or edited: `raw` replacement,

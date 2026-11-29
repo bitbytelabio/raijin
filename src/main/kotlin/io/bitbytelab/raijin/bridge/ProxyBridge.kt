@@ -2,6 +2,7 @@ package io.bitbytelab.raijin.bridge
 
 import burp.api.montoya.MontoyaApi
 import burp.api.montoya.core.HighlightColor
+import burp.api.montoya.proxy.MessageReceivedAction
 import burp.api.montoya.proxy.http.InterceptedRequest
 import burp.api.montoya.proxy.http.InterceptedResponse
 import burp.api.montoya.proxy.http.ProxyRequestHandler
@@ -320,8 +321,9 @@ class ProxyBridge(
      * 1. Emits "proxy.request" events to the [EventBus].
      * 2. Evaluates proxy rules from [StateManager.proxyRules] against each request and applies the
      *    matching rule actions (modify, drop, tag).
-     * 3. Just before the request is sent, offers it to the intercept hold queue ([interceptHolds]),
-     *    which parks it while an agent inspects, edits, forwards or drops it.
+     * 3. After the proxy rules, offers it to the intercept hold queue ([interceptHolds]), which
+     *    parks it while an agent inspects, edits, forwards or drops it; holding happens at the
+     *    received stage because Burp ignores a drop returned at the to-be-sent stage.
      */
     fun createRequestHandler(): ProxyRequestHandler {
         return object : ProxyRequestHandler {
@@ -330,34 +332,39 @@ class ProxyBridge(
             ): ProxyRequestReceivedAction {
                 // Emit event for every request passing through the proxy
                 emitRequestEvent(interceptedRequest)
-                return try {
-                    rules.applyRequestRules(interceptedRequest)
-                } catch (_: Exception) {
-                    // A failing rule must never break the proxy: forward the request unchanged.
-                    ProxyRequestReceivedAction.continueWith(interceptedRequest)
-                }
-            }
-
-            override fun handleRequestToBeSent(
-                interceptedRequest: InterceptedRequest,
-            ): ProxyRequestToBeSentAction {
+                val ruled =
+                    try {
+                        rules.applyRequestRules(interceptedRequest)
+                    } catch (_: Exception) {
+                        // A failing rule must never break the proxy: forward the request unchanged.
+                        ProxyRequestReceivedAction.continueWith(interceptedRequest)
+                    }
+                if (ruled.action() == MessageReceivedAction.DROP) return ruled
+                val candidate = ruled.request() ?: interceptedRequest
                 val held =
                     try {
-                        interceptHolds.holdRequest(
-                            interceptedRequest.messageId(),
-                            interceptedRequest,
-                        ) {
+                        interceptHolds.holdRequest(interceptedRequest.messageId(), candidate) {
                             safe { interceptedRequest.isInScope() } ?: false
                         }
                     } catch (_: Exception) {
                         null
-                    } ?: return ProxyRequestToBeSentAction.continueWith(interceptedRequest)
-                if (held.drop) return ProxyRequestToBeSentAction.drop()
+                    } ?: return ruled
+                if (held.drop) return ProxyRequestReceivedAction.drop()
                 val annotations =
-                    safe { interceptedRequest.annotations() }
-                        ?: return ProxyRequestToBeSentAction.continueWith(held.message)
-                return ProxyRequestToBeSentAction.continueWith(held.message, annotations)
+                    ruled.annotations()
+                        ?: safe { interceptedRequest.annotations() }
+                        ?: return ProxyRequestReceivedAction.continueWith(held.message)
+                return ProxyRequestReceivedAction.proxyRequestReceivedAction(
+                    held.message,
+                    annotations,
+                    ruled.action(),
+                )
             }
+
+            override fun handleRequestToBeSent(
+                interceptedRequest: InterceptedRequest,
+            ): ProxyRequestToBeSentAction =
+                ProxyRequestToBeSentAction.continueWith(interceptedRequest)
         }
     }
 
@@ -367,8 +374,9 @@ class ProxyBridge(
      * 2. Feeds the live Autorize tap ([AutorizeTap]), which never blocks the handler.
      * 3. Evaluates proxy rules from [StateManager.proxyRules] against each response and applies the
      *    matching rule actions (modify, drop, tag).
-     * 4. Just before the response goes back to the client, offers it to the intercept hold queue
-     *    ([interceptHolds]).
+     * 4. After the proxy rules, offers it to the intercept hold queue ([interceptHolds]); holding
+     *    happens at the received stage because Burp ignores a drop returned at the to-be-sent
+     *    stage.
      */
     fun createResponseHandler(): ProxyResponseHandler {
         return object : ProxyResponseHandler {
@@ -381,35 +389,43 @@ class ProxyBridge(
                 // Live Autorize-style tap: fire-and-forget, never blocks this handler.
                 autorizeTap.onResponse(interceptedResponse)
 
-                return try {
-                    rules.applyResponseRules(interceptedResponse)
-                } catch (_: Exception) {
-                    // A failing rule must never break the proxy: forward the response unchanged.
-                    ProxyResponseReceivedAction.continueWith(interceptedResponse)
-                }
-            }
-
-            override fun handleResponseToBeSent(
-                interceptedResponse: InterceptedResponse,
-            ): ProxyResponseToBeSentAction {
+                val ruled =
+                    try {
+                        rules.applyResponseRules(interceptedResponse)
+                    } catch (_: Exception) {
+                        // A failing rule must never break the proxy: forward the response
+                        // unchanged.
+                        ProxyResponseReceivedAction.continueWith(interceptedResponse)
+                    }
+                if (ruled.action() == MessageReceivedAction.DROP) return ruled
                 val held =
                     try {
                         interceptHolds.holdResponse(
                             interceptedResponse.messageId(),
-                            interceptedResponse,
+                            ruled.response() ?: interceptedResponse,
                             safe { interceptedResponse.request() },
                         ) {
                             safe { interceptedResponse.request()?.isInScope() } ?: false
                         }
                     } catch (_: Exception) {
                         null
-                    } ?: return ProxyResponseToBeSentAction.continueWith(interceptedResponse)
-                if (held.drop) return ProxyResponseToBeSentAction.drop()
+                    } ?: return ruled
+                if (held.drop) return ProxyResponseReceivedAction.drop()
                 val annotations =
-                    safe { interceptedResponse.annotations() }
-                        ?: return ProxyResponseToBeSentAction.continueWith(held.message)
-                return ProxyResponseToBeSentAction.continueWith(held.message, annotations)
+                    ruled.annotations()
+                        ?: safe { interceptedResponse.annotations() }
+                        ?: return ProxyResponseReceivedAction.continueWith(held.message)
+                return ProxyResponseReceivedAction.proxyResponseReceivedAction(
+                    held.message,
+                    annotations,
+                    ruled.action(),
+                )
             }
+
+            override fun handleResponseToBeSent(
+                interceptedResponse: InterceptedResponse,
+            ): ProxyResponseToBeSentAction =
+                ProxyResponseToBeSentAction.continueWith(interceptedResponse)
         }
     }
 

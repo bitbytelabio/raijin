@@ -6,6 +6,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class ToolCatalogTest {
     private val registered by lazy {
@@ -58,6 +61,34 @@ class ToolCatalogTest {
         }
         assertEquals(emptySet(), ToolHints.READ_ONLY intersect ToolHints.DESTRUCTIVE)
         assertEquals(emptySet(), ToolHints.READ_ONLY intersect ToolHints.OPEN_WORLD)
+    }
+
+    @Test
+    fun `each action of a grouped tool carries its own annotations`() {
+        val actions = ToolConsolidation.actionCatalog(registered.second)
+        fun hint(tool: String, action: String, name: String): Boolean? =
+            actions
+                .getValue(tool)
+                .getValue(action)
+                .jsonObject
+                .getValue("annotations")
+                .jsonObject[name]
+                ?.jsonPrimitive
+                ?.booleanOrNull
+        assertEquals(true, hint("scope", "list", "readOnlyHint"))
+        assertEquals(false, hint("scope", "list", "destructiveHint"))
+        assertEquals(false, hint("scope", "remove", "readOnlyHint"))
+        assertEquals(true, hint("scope", "remove", "destructiveHint"))
+    }
+
+    @Test
+    fun `every read-only action names an action of its group`() {
+        val groups = ToolConsolidation.GROUPS.associate { it.tool to it.actions.keys }
+        val unknown =
+            ToolHints.READ_ONLY_ACTIONS.flatMap { (tool, actions) ->
+                actions.filter { it !in groups[tool].orEmpty() }.map { "$tool.$it" }
+            }
+        assertEquals(emptyList(), unknown)
     }
 
     @Test

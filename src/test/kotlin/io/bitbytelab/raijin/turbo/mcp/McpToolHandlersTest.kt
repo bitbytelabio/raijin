@@ -202,6 +202,17 @@ class McpToolHandlersTest {
     }
 
     @Test
+    fun `saveToOrganizer refuses items that are not a JSON array`() {
+        val fakeOrganizer = FakeOrganizerProvider()
+        val run = manager.startRun()
+        val result = McpToolHandlers(manager, fakeOrganizer).saveToOrganizer(run.id, "1")
+        assertEquals("invalid_arguments", result["code"])
+        assertEquals("items", result["param"])
+        assertTrue(result.containsKey("error"))
+        assertTrue(fakeOrganizer.sentItems.isEmpty())
+    }
+
+    @Test
     fun `searchResponses returns matching request IDs`() {
         val run = manager.startRun()
         val req1 =

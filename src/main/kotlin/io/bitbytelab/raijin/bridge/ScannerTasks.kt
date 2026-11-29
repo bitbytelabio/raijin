@@ -14,6 +14,7 @@ import io.bitbytelab.raijin.bridge.internals.BurpInternals
 import io.bitbytelab.raijin.bridge.internals.DashboardInternals
 import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
 import io.bitbytelab.raijin.core.EnumValidation
+import io.bitbytelab.raijin.core.invalidArgument
 import io.bitbytelab.raijin.safety.SafeRegex
 import io.bitbytelab.raijin.safety.ScopeGate
 import io.bitbytelab.raijin.state.ScanTask
@@ -377,7 +378,7 @@ internal class ScannerTasks(
                         put(
                             "crawl_note",
                             "The crawl runs independently; its newly discovered pages are NOT " +
-                                "automatically added to this audit. Poll sitemap_query after it " +
+                                "automatically added to this audit. Poll sitemap.query after it " +
                                 "finishes and start a new audit with the URLs you want covered.",
                         )
                     }
@@ -596,7 +597,7 @@ internal class ScannerTasks(
     fun pauseTask(taskId: String): JsonObject =
         dashboardAction(taskId) { t ->
             when {
-                t.ended -> invalid("task $taskId has ended")
+                t.ended -> invalidArgument("task_id", "task $taskId has ended")
                 t.paused -> null
                 else -> {
                     dashboard.pause(t)
@@ -633,7 +634,8 @@ internal class ScannerTasks(
                     val scanTask = stateManager.scanTasks[taskId] ?: return notFound(taskId)
                     val crawl =
                         scanTask.taskObject as? Crawl
-                            ?: return invalid(
+                            ?: return invalidArgument(
+                                "task_id",
                                 "Burp gives Raijin no handle on an audit's Dashboard task; use its burp-<n> id from list",
                             )
                     try {
@@ -673,11 +675,6 @@ internal class ScannerTasks(
     private fun notFound(taskId: String): JsonObject = buildJsonObject {
         put("error", "Task not found: $taskId")
         put("code", "not_found")
-    }
-
-    private fun invalid(message: String): JsonObject = buildJsonObject {
-        put("error", message)
-        put("code", "invalid_arguments")
     }
 
     /**
@@ -796,8 +793,16 @@ internal class ScannerTasks(
             return buildJsonObject { put("error", "Task $taskId is not an audit task") }
         }
 
+        val decoded =
+            try {
+                Base64.getDecoder().decode(request.trim())
+            } catch (e: IllegalArgumentException) {
+                return invalidArgument(
+                    "request",
+                    "'request' must be the raw HTTP request in base64 (${e.message})",
+                )
+            }
         return try {
-            val decoded = Base64.getDecoder().decode(request)
             var httpRequest = HttpRequest.httpRequest(BurpByteArray.byteArray(*decoded))
             val requestText = String(decoded, Charsets.ISO_8859_1)
 

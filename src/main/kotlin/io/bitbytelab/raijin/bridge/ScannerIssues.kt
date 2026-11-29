@@ -79,7 +79,7 @@ internal class ScannerIssues(
                 "note",
                 if (prefixes.isEmpty()) {
                     "This Burp version cannot list a task's issues and the task's targets are unknown, " +
-                        "so nothing could be looked up. Use scanner_get_all_issues with a url_prefix."
+                        "so nothing could be looked up. Use scanner.get_all_issues with a url_prefix."
                 } else {
                     "This Burp version cannot list a task's issues. These are the site map's issues under " +
                         "the task's targets (url_prefixes); other scans of them may have reported some."

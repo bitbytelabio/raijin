@@ -8,6 +8,7 @@ import burp.api.montoya.core.ByteArray as BurpByteArray
 import burp.api.montoya.http.HttpService
 import burp.api.montoya.http.message.HttpRequestResponse
 import burp.api.montoya.http.message.requests.HttpRequest
+import io.bitbytelab.raijin.core.invalidArgument
 import io.bitbytelab.raijin.injection.FuzzTemplate
 import io.bitbytelab.raijin.injection.InjectionClass
 import io.bitbytelab.raijin.injection.InjectionProbe
@@ -27,11 +28,11 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * Guided injection probe with confirmation oracles. The caller marks the injection point with
- * the FUZZ keyword; [InjectionProbe] sends class-specific payloads and reports only what an
- * oracle confirmed against a baseline, with the evidence. This bridge supplies the Burp side:
- * the scope gate, the HTTP exchange, and the Collaborator client behind the out-of-band checks
- * (blind SSRF, XXE and command injection), which are skipped with a reason when Burp has none.
+ * Guided injection probe with confirmation oracles. The caller marks the injection point with the
+ * FUZZ keyword; [InjectionProbe] sends class-specific payloads and reports only what an oracle
+ * confirmed against a baseline, with the evidence. This bridge supplies the Burp side: the scope
+ * gate, the HTTP exchange, and the Collaborator client behind the out-of-band checks (blind SSRF,
+ * XXE and command injection), which are skipped with a reason when Burp has none.
  */
 class InjectionBridge(private val api: MontoyaApi) {
 
@@ -41,14 +42,15 @@ class InjectionBridge(private val api: MontoyaApi) {
 
     /**
      * @param classes subset of [InjectionClass.accepted]; null or empty tests every class.
-     * @param delaySeconds sleep asked of time-based payloads. Raise it for a target with jitter
-     *   or one that clamps short sleeps.
+     * @param delaySeconds sleep asked of time-based payloads. Raise it for a target with jitter or
+     *   one that clamps short sleeps.
      * @param encoding a [PayloadEncoding] id; null encodes each FUZZ for its position.
      * @param baseValue benign value the baseline carries at FUZZ and appended payloads keep as
      *   their prefix. The parameter's real value makes TRUE conditions reproduce the normal page.
      * @param oob false skips the Collaborator checks.
      * @param oobWaitSeconds how long to wait for out-of-band interactions after the last probe.
-     * @param timeBudgetSeconds no new probe starts after this long; unfinished classes are reported.
+     * @param timeBudgetSeconds no new probe starts after this long; unfinished classes are
+     *   reported.
      */
     fun probe(
         request: String,
@@ -64,12 +66,28 @@ class InjectionBridge(private val api: MontoyaApi) {
         timeBudgetSeconds: Int = 300,
     ): JsonObject {
         val target = (if (useTls) "https" else "http") + "://$host:$port"
-        val rendered = runCatching { FuzzTemplate.parse(RequestHygiene.normalizeCrlf(request)).render(baseValue) }.getOrNull()
+        val rendered = runCatching {
+            FuzzTemplate.parse(RequestHygiene.normalizeCrlf(request)).render(baseValue)
+        }
+            .getOrNull()
         val scope = scopeGate.checkRequest(host, port, useTls, rendered ?: "")
         if (scope.blocked) return scope.denyJson()
-        return scope.annotate(probeChecked(
-            request, host, port, useTls, target, classes, delaySeconds, encoding, baseValue, oob, oobWaitSeconds, timeBudgetSeconds,
-        ))
+        return scope.annotate(
+            probeChecked(
+                request,
+                host,
+                port,
+                useTls,
+                target,
+                classes,
+                delaySeconds,
+                encoding,
+                baseValue,
+                oob,
+                oobWaitSeconds,
+                timeBudgetSeconds,
+            ),
+        )
     }
 
     private fun probeChecked(
@@ -88,42 +106,59 @@ class InjectionBridge(private val api: MontoyaApi) {
     ): JsonObject {
         return try {
             val selection = InjectionClass.select(classes)
-            selection.error?.let { return failure(it) }
-            val mode = PayloadEncoding.fromId(encoding ?: PayloadEncoding.AUTO.id)
-                ?: return failure("Parameter 'encoding' has invalid value '$encoding'. Allowed: ${PayloadEncoding.ids.joinToString(", ")}")
-            outOfRange("delay_seconds", delaySeconds, DELAY_SECONDS)?.let { return failure(it) }
-            outOfRange("oob_wait_seconds", oobWaitSeconds, OOB_WAIT_SECONDS)?.let { return failure(it) }
-            outOfRange("time_budget_seconds", timeBudgetSeconds, TIME_BUDGET_SECONDS)?.let { return failure(it) }
+            selection.error?.let {
+                return failure(it)
+            }
+            val mode =
+                PayloadEncoding.fromId(encoding ?: PayloadEncoding.AUTO.id)
+                    ?: return failure(
+                        "Parameter 'encoding' has invalid value '$encoding'. Allowed: ${PayloadEncoding.ids.joinToString(", ")}",
+                    )
+            outOfRange("delay_seconds", delaySeconds, DELAY_SECONDS)?.let {
+                return failure(it)
+            }
+            outOfRange("oob_wait_seconds", oobWaitSeconds, OOB_WAIT_SECONDS)?.let {
+                return failure(it)
+            }
+            outOfRange("time_budget_seconds", timeBudgetSeconds, TIME_BUDGET_SECONDS)?.let {
+                return failure(it)
+            }
             val template = FuzzTemplate.parse(RequestHygiene.normalizeCrlf(request))
-            if (!template.hasMarker) return failure(InjectionProbe.NO_MARKER)
+            if (!template.hasMarker) return invalidArgument("request", InjectionProbe.NO_MARKER)
 
             val service = HttpService.httpService(host, port, useTls)
             val wantsOob = selection.classes.any { it in InjectionProbe.OOB_CLASSES }
-            val (hub, oobProblem) = when {
-                !wantsOob -> null to null
-                !oob -> null to "disabled by the caller (oob=false)"
-                else -> collaborator()
-            }
+            val (hub, oobProblem) =
+                when {
+                    !wantsOob -> null to null
+                    !oob -> null to "disabled by the caller (oob=false)"
+                    else -> collaborator()
+                }
             val channel = hub?.channel()
-            val report = try {
-                InjectionProbe(
-                    template,
-                    InjectionProbe.Settings(
-                        classes = selection.classes,
-                        encoding = mode,
-                        baseValue = baseValue,
-                        delaySeconds = delaySeconds,
-                        targetHost = host,
-                        oobWaitMs = oobWaitSeconds * 1000L,
-                        timeBudgetMs = timeBudgetSeconds * 1000L,
-                        oobUnavailable = oobProblem,
-                    ),
-                    oob = channel,
-                ) { raw, timeoutMs -> exchange(service, raw, timeoutMs) }.run()
-            } finally {
-                if (hub != null && channel != null) hub.release(channel)
-            }
-            // Also when this call ran no out-of-band check: an earlier call's interactions may have arrived since.
+            val report =
+                try {
+                    InjectionProbe(
+                            template,
+                            InjectionProbe.Settings(
+                                classes = selection.classes,
+                                encoding = mode,
+                                baseValue = baseValue,
+                                delaySeconds = delaySeconds,
+                                targetHost = host,
+                                oobWaitMs = oobWaitSeconds * 1000L,
+                                timeBudgetMs = timeBudgetSeconds * 1000L,
+                                oobUnavailable = oobProblem,
+                            ),
+                            oob = channel,
+                        ) { raw, timeoutMs ->
+                            exchange(service, raw, timeoutMs)
+                        }
+                        .run()
+                } finally {
+                    if (hub != null && channel != null) hub.release(channel)
+                }
+            // Also when this call ran no out-of-band check: an earlier call's interactions may have
+            // arrived since.
             val late = synchronized(oobLock) { oobHub }?.late().orEmpty()
 
             buildJsonObject {
@@ -146,7 +181,8 @@ class InjectionBridge(private val api: MontoyaApi) {
                     }
                 }
                 if (late.isNotEmpty()) {
-                    // Interactions for payloads of earlier calls that arrived after those calls returned.
+                    // Interactions for payloads of earlier calls that arrived after those calls
+                    // returned.
                     putJsonArray("late_oob_interactions") {
                         for ((purpose, oobHost, interaction) in late) {
                             addJsonObject {
@@ -155,7 +191,8 @@ class InjectionBridge(private val api: MontoyaApi) {
                                 put("type", interaction.type)
                                 put("client_ip", interaction.clientIp)
                                 put("timestamp", interaction.timestamp)
-                                if (interaction.detail.isNotEmpty()) put("detail", interaction.detail)
+                                if (interaction.detail.isNotEmpty())
+                                    put("detail", interaction.detail)
                             }
                         }
                     }
@@ -170,23 +207,34 @@ class InjectionBridge(private val api: MontoyaApi) {
     private fun failure(message: String): JsonObject = buildJsonObject { put("error", message) }
 
     private fun outOfRange(name: String, value: Int, range: IntRange): String? =
-        if (value in range) null else "Parameter '$name' must be between ${range.first} and ${range.last} (got $value)"
+        if (value in range) null
+        else "Parameter '$name' must be between ${range.first} and ${range.last} (got $value)"
 
     /**
      * One bounded exchange. The request goes out as explicit bytes in the charset its
-     * Content-Length was counted in ([RequestHygiene.wireCharset]). No response within
-     * [timeoutMs] is status 0, which no oracle accepts.
+     * Content-Length was counted in ([RequestHygiene.wireCharset]). No response within [timeoutMs]
+     * is status 0, which no oracle accepts.
      */
     private fun exchange(service: HttpService, raw: String, timeoutMs: Long): Observation {
         val started = System.nanoTime()
-        val result = try {
-            val bytes = raw.toByteArray(RequestHygiene.wireCharset(raw))
-            BoundedHttp.send(api, HttpRequest.httpRequest(service, BurpByteArray.byteArray(*bytes)), timeoutMs)
-        } catch (_: Exception) {
-            null
-        }
+        val result =
+            try {
+                val bytes = raw.toByteArray(RequestHygiene.wireCharset(raw))
+                BoundedHttp.send(
+                    api,
+                    HttpRequest.httpRequest(service, BurpByteArray.byteArray(*bytes)),
+                    timeoutMs,
+                )
+            } catch (_: Exception) {
+                null
+            }
         val wallMs = (System.nanoTime() - started) / 1_000_000
-        val response = try { result?.response() } catch (_: Exception) { null } ?: return Observation(status = 0, elapsedMs = wallMs)
+        val response =
+            try {
+                result?.response()
+            } catch (_: Exception) {
+                null
+            } ?: return Observation(status = 0, elapsedMs = wallMs)
         return try {
             val body = response.bodyToString()
             Observation(
@@ -201,66 +249,93 @@ class InjectionBridge(private val api: MontoyaApi) {
     }
 
     /**
-     * Burp's own request-sent-to-response-end time, which leaves out connection setup and the
-     * wait for a worker thread, so a slow handshake does not look like an injected delay.
+     * Burp's own request-sent-to-response-end time, which leaves out connection setup and the wait
+     * for a worker thread, so a slow handshake does not look like an injected delay.
      */
-    private fun burpElapsedMs(result: HttpRequestResponse?): Long? = try {
-        result?.timingData()?.orElse(null)?.timeBetweenRequestSentAndEndOfResponse()?.toMillis()
-    } catch (_: Exception) {
-        null
-    }
-
-    /**
-     * The shared Collaborator hub, created on first use, or the reason there is none (Community
-     * Edition, Collaborator disabled). A client that stops issuing payloads is dropped, so the
-     * next call creates one for the current Collaborator settings.
-     */
-    private fun collaborator(): Pair<OobHub?, String?> = synchronized(oobLock) {
-        oobHub?.let { return@synchronized it to null }
-        val edition = try { api.burpSuite().version().edition() } catch (_: Exception) { null }
-        if (edition == BurpSuiteEdition.COMMUNITY_EDITION) {
-            return@synchronized null to "Burp Collaborator needs Burp Suite Professional (this is Community Edition)"
-        }
+    private fun burpElapsedMs(result: HttpRequestResponse?): Long? =
         try {
-            val client = api.collaborator().createClient()
-            val hub = OobHub(
-                generate = {
-                    try {
-                        client.generatePayload().let { OobChannel.Payload(it.id().toString(), it.toString()) }
-                    } catch (e: Exception) {
-                        synchronized(oobLock) { oobHub = null }
-                        null
-                    }
-                },
-                fetch = { client.allInteractions.map(::describe) },
-            )
-            oobHub = hub
-            hub to null
-        } catch (e: UnsupportedOperationException) {
-            null to "Burp Collaborator is not available in this edition of Burp Suite"
-        } catch (e: IllegalStateException) {
-            null to "Burp Collaborator is disabled in the project settings (${e.message})"
-        } catch (e: Exception) {
-            null to "a Burp Collaborator client could not be created (${e.message})"
-        }
-    }
-
-    private fun describe(interaction: Interaction): OobChannel.Interaction {
-        val type = interaction.type()
-        val detail = try {
-            when (type) {
-                InteractionType.HTTP -> interaction.httpDetails().orElse(null)?.requestResponse()?.request()?.let { "${it.method()} ${it.path()}" }
-                InteractionType.DNS -> interaction.dnsDetails().orElse(null)?.queryType()?.name
-                else -> null
-            }
+            result?.timingData()?.orElse(null)?.timeBetweenRequestSentAndEndOfResponse()?.toMillis()
         } catch (_: Exception) {
             null
         }
+
+    /**
+     * The shared Collaborator hub, created on first use, or the reason there is none (Community
+     * Edition, Collaborator disabled). A client that stops issuing payloads is dropped, so the next
+     * call creates one for the current Collaborator settings.
+     */
+    private fun collaborator(): Pair<OobHub?, String?> =
+        synchronized(oobLock) {
+            oobHub?.let {
+                return@synchronized it to null
+            }
+            val edition =
+                try {
+                    api.burpSuite().version().edition()
+                } catch (_: Exception) {
+                    null
+                }
+            if (edition == BurpSuiteEdition.COMMUNITY_EDITION) {
+                return@synchronized null to
+                    "Burp Collaborator needs Burp Suite Professional (this is Community Edition)"
+            }
+            try {
+                val client = api.collaborator().createClient()
+                val hub =
+                    OobHub(
+                        generate = {
+                            try {
+                                client.generatePayload().let {
+                                    OobChannel.Payload(it.id().toString(), it.toString())
+                                }
+                            } catch (e: Exception) {
+                                synchronized(oobLock) { oobHub = null }
+                                null
+                            }
+                        },
+                        fetch = { client.allInteractions.map(::describe) },
+                    )
+                oobHub = hub
+                hub to null
+            } catch (e: UnsupportedOperationException) {
+                null to "Burp Collaborator is not available in this edition of Burp Suite"
+            } catch (e: IllegalStateException) {
+                null to "Burp Collaborator is disabled in the project settings (${e.message})"
+            } catch (e: Exception) {
+                null to "a Burp Collaborator client could not be created (${e.message})"
+            }
+        }
+
+    private fun describe(interaction: Interaction): OobChannel.Interaction {
+        val type = interaction.type()
+        val detail =
+            try {
+                when (type) {
+                    InteractionType.HTTP ->
+                        interaction.httpDetails().orElse(null)?.requestResponse()?.request()?.let {
+                            "${it.method()} ${it.path()}"
+                        }
+                    InteractionType.DNS -> interaction.dnsDetails().orElse(null)?.queryType()?.name
+                    else -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
         return OobChannel.Interaction(
             payloadId = interaction.id().toString(),
             type = type.name.lowercase(),
-            clientIp = try { interaction.clientIp()?.hostAddress } catch (_: Exception) { null } ?: "",
-            timestamp = try { interaction.timeStamp()?.toString() } catch (_: Exception) { null } ?: "",
+            clientIp =
+                try {
+                    interaction.clientIp()?.hostAddress
+                } catch (_: Exception) {
+                    null
+                } ?: "",
+            timestamp =
+                try {
+                    interaction.timeStamp()?.toString()
+                } catch (_: Exception) {
+                    null
+                } ?: "",
             detail = detail ?: "",
         )
     }
@@ -280,8 +355,8 @@ class InjectionBridge(private val api: MontoyaApi) {
                 "the response holds proof, firm = behaviour reproduced under controls, tentative = a precondition only."
 
         /**
-         * [payload] substituted at every `FUZZ` of [normalizedRequest] in the encoding its
-         * position needs, with Content-Length updated ([FuzzTemplate]).
+         * [payload] substituted at every `FUZZ` of [normalizedRequest] in the encoding its position
+         * needs, with Content-Length updated ([FuzzTemplate]).
          */
         internal fun preparePayloadRequest(normalizedRequest: String, payload: String): String =
             FuzzTemplate.parse(normalizedRequest).render(payload)

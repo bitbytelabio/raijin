@@ -4,9 +4,9 @@ import burp.api.montoya.MontoyaApi
 import burp.api.montoya.core.ByteArray as BurpByteArray
 import burp.api.montoya.utilities.CompressionType
 import burp.api.montoya.utilities.DigestAlgorithm
-import kotlinx.serialization.json.*
 import java.security.SecureRandom
 import java.util.Base64
+import kotlinx.serialization.json.*
 
 class UtilitiesBridge(private val api: MontoyaApi) {
 
@@ -81,8 +81,7 @@ class UtilitiesBridge(private val api: MontoyaApi) {
     // ---------------------------------------------------------------
 
     /**
-     * HTML-encodes the given data string, escaping special characters
-     * like <, >, &, ", and '.
+     * HTML-encodes the given data string, escaping special characters like <, >, &, ", and '.
      *
      * @param data The string to encode.
      * @return The HTML-encoded string.
@@ -103,17 +102,23 @@ class UtilitiesBridge(private val api: MontoyaApi) {
      * @return JSON object with the hex-encoded hash and algorithm name.
      */
     fun hash(data: String, algorithm: String): JsonObject {
-        val digestAlgorithm = when (algorithm.uppercase().replace("-", "_")) {
-            "MD5" -> DigestAlgorithm.MD5
-            "SHA1", "SHA_1" -> DigestAlgorithm.SHA_1
-            "SHA256", "SHA_256" -> DigestAlgorithm.SHA_256
-            "SHA384", "SHA_384" -> DigestAlgorithm.SHA_384
-            "SHA512", "SHA_512" -> DigestAlgorithm.SHA_512
-            else -> throw IllegalArgumentException(
-                "Unsupported hash algorithm: '$algorithm'. " +
-                    "Supported: MD5, SHA_1, SHA_256, SHA_384, SHA_512"
-            )
-        }
+        val digestAlgorithm =
+            when (algorithm.uppercase().replace("-", "_")) {
+                "MD5" -> DigestAlgorithm.MD5
+                "SHA1",
+                "SHA_1" -> DigestAlgorithm.SHA_1
+                "SHA256",
+                "SHA_256" -> DigestAlgorithm.SHA_256
+                "SHA384",
+                "SHA_384" -> DigestAlgorithm.SHA_384
+                "SHA512",
+                "SHA_512" -> DigestAlgorithm.SHA_512
+                else ->
+                    throw IllegalArgumentException(
+                        "Unsupported hash algorithm: '$algorithm'. " +
+                            "Supported: MD5, SHA_1, SHA_256, SHA_384, SHA_512",
+                    )
+            }
 
         val inputBytes = BurpByteArray.byteArray(data)
         val hashBytes = api.utilities().cryptoUtils().generateDigest(inputBytes, digestAlgorithm)
@@ -145,7 +150,7 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         if (compressionType == CompressionType.BROTLI) {
             throw IllegalArgumentException(
                 "BROTLI compression is not supported by Burp; use GZIP or DEFLATE. " +
-                    "(BROTLI is available for util_decompress only.)"
+                    "(BROTLI is available for util.decompress only.)",
             )
         }
         val decodedBytes = Base64.getDecoder().decode(data)
@@ -158,11 +163,14 @@ class UtilitiesBridge(private val api: MontoyaApi) {
             put("compressed", encodedResult)
             put("original_size", inputBytes.length())
             put("compressed_size", compressed.length())
-            put("ratio", if (inputBytes.length() > 0) {
-                "%.2f".format(compressed.length().toDouble() / inputBytes.length().toDouble())
-            } else {
-                "0.00"
-            })
+            put(
+                "ratio",
+                if (inputBytes.length() > 0) {
+                    "%.2f".format(compressed.length().toDouble() / inputBytes.length().toDouble())
+                } else {
+                    "0.00"
+                },
+            )
         }
     }
 
@@ -182,7 +190,8 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         // check a caller can't tell a successful no-op from a genuine decompression.
         validateCompressedInput(decodedBytes, compressionType)
         val inputBytes = BurpByteArray.byteArray(*decodedBytes)
-        val decompressed = api.utilities().compressionUtils().decompress(inputBytes, compressionType)
+        val decompressed =
+            api.utilities().compressionUtils().decompress(inputBytes, compressionType)
         val outputBytes = decompressed.getBytes()
         // Detect the silent-echo failure mode: if Burp handed back exactly the bytes we
         // gave it, decompression did not actually occur (valid compressed streams do not
@@ -192,7 +201,7 @@ class UtilitiesBridge(private val api: MontoyaApi) {
                 "Failed to decompress input as $compressionType: the data is not a valid " +
                     "$compressionType stream (output was identical to the compressed input). " +
                     "Check that 'algorithm' matches how the data was compressed and that " +
-                    "'data' is the raw base64-encoded compressed bytes."
+                    "'data' is the raw base64-encoded compressed bytes.",
             )
         }
         val encodedResult = Base64.getEncoder().encodeToString(outputBytes)
@@ -217,10 +226,11 @@ class UtilitiesBridge(private val api: MontoyaApi) {
             "GZIP" -> CompressionType.GZIP
             "DEFLATE" -> CompressionType.DEFLATE
             "BROTLI" -> CompressionType.BROTLI
-            else -> throw IllegalArgumentException(
-                "Unsupported compression algorithm: '$algorithm'. " +
-                    "Supported: GZIP, DEFLATE, BROTLI"
-            )
+            else ->
+                throw IllegalArgumentException(
+                    "Unsupported compression algorithm: '$algorithm'. " +
+                        "Supported: GZIP, DEFLATE, BROTLI",
+                )
         }
     }
 
@@ -229,24 +239,23 @@ class UtilitiesBridge(private val api: MontoyaApi) {
     // ---------------------------------------------------------------
 
     /**
-     * Generates a random string of the specified length using the given
-     * character set.
+     * Generates a random string of the specified length using the given character set.
      *
      * @param length The desired string length.
-     * @param charset The character set to draw from. Accepts predefined names
-     *                ("alphanumeric", "alpha", "numeric", "hex", "ascii") or
-     *                a custom string of characters.
+     * @param charset The character set to draw from. Accepts predefined names ("alphanumeric",
+     *   "alpha", "numeric", "hex", "ascii") or a custom string of characters.
      * @return JSON object with the generated random string.
      */
     fun randomString(length: Int, charset: String): JsonObject {
-        val chars = when (charset.lowercase()) {
-            "alphanumeric" -> "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-            "alpha" -> "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-            "numeric" -> "0123456789"
-            "hex" -> "0123456789abcdef"
-            "ascii" -> (32..126).map { it.toChar() }.joinToString("")
-            else -> charset // Use the provided string as-is
-        }
+        val chars =
+            when (charset.lowercase()) {
+                "alphanumeric" -> "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+                "alpha" -> "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                "numeric" -> "0123456789"
+                "hex" -> "0123456789abcdef"
+                "ascii" -> (32..126).map { it.toChar() }.joinToString("")
+                else -> charset // Use the provided string as-is
+            }
 
         if (chars.isEmpty()) {
             throw IllegalArgumentException("Character set cannot be empty")
@@ -293,8 +302,8 @@ class UtilitiesBridge(private val api: MontoyaApi) {
     /**
      * Decodes a JSON Web Token (JWT) without signature verification by default.
      *
-     * Splits the token on '.', base64-decodes the header and payload,
-     * and parses them as JSON. Checks the exp claim for expiration.
+     * Splits the token on '.', base64-decodes the header and payload, and parses them as JSON.
+     * Checks the exp claim for expiration.
      *
      * @param token The JWT string.
      * @param verifySignature If true, attempt to verify the signature (requires secret).
@@ -305,7 +314,7 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         val parts = token.split(".")
         if (parts.size != 3) {
             throw IllegalArgumentException(
-                "Invalid JWT format: expected 3 parts separated by '.', got ${parts.size}"
+                "Invalid JWT format: expected 3 parts separated by '.', got ${parts.size}",
             )
         }
 
@@ -314,17 +323,19 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         val signatureBase64 = parts[2]
 
         // Parse header and payload as JSON
-        val header = try {
-            Json.parseToJsonElement(headerJson).jsonObject
-        } catch (e: Exception) {
-            buildJsonObject { put("raw", headerJson) }
-        }
+        val header =
+            try {
+                Json.parseToJsonElement(headerJson).jsonObject
+            } catch (e: Exception) {
+                buildJsonObject { put("raw", headerJson) }
+            }
 
-        val payload = try {
-            Json.parseToJsonElement(payloadJson).jsonObject
-        } catch (e: Exception) {
-            buildJsonObject { put("raw", payloadJson) }
-        }
+        val payload =
+            try {
+                Json.parseToJsonElement(payloadJson).jsonObject
+            } catch (e: Exception) {
+                buildJsonObject { put("raw", payloadJson) }
+            }
 
         // Check expiration
         val exp = payload["exp"]?.jsonPrimitive?.longOrNull
@@ -363,32 +374,35 @@ class UtilitiesBridge(private val api: MontoyaApi) {
                 } else {
                     try {
                         val alg = header["alg"]?.jsonPrimitive?.content ?: "unknown"
-                        val hmacAlgorithm = when (alg.uppercase()) {
-                            "HS256" -> "HmacSHA256"
-                            "HS384" -> "HmacSHA384"
-                            "HS512" -> "HmacSHA512"
-                            else -> null
-                        }
+                        val hmacAlgorithm =
+                            when (alg.uppercase()) {
+                                "HS256" -> "HmacSHA256"
+                                "HS384" -> "HmacSHA384"
+                                "HS512" -> "HmacSHA512"
+                                else -> null
+                            }
 
                         if (hmacAlgorithm != null) {
                             val mac = javax.crypto.Mac.getInstance(hmacAlgorithm)
-                            val secretKey = javax.crypto.spec.SecretKeySpec(
-                                secret.toByteArray(), hmacAlgorithm
-                            )
+                            val secretKey =
+                                javax.crypto.spec.SecretKeySpec(
+                                    secret.toByteArray(),
+                                    hmacAlgorithm,
+                                )
                             mac.init(secretKey)
                             val sigInput = "${parts[0]}.${parts[1]}"
                             val computed = mac.doFinal(sigInput.toByteArray())
-                            val computedBase64 = Base64.getUrlEncoder()
-                                .withoutPadding()
-                                .encodeToString(computed)
+                            val computedBase64 =
+                                Base64.getUrlEncoder().withoutPadding().encodeToString(computed)
                             val verified = computedBase64 == signatureBase64
                             put("signature_verified", verified)
                             put("signature_algorithm", alg)
                         } else {
                             put("signature_verified", false)
-                            put("signature_error",
+                            put(
+                                "signature_error",
                                 "Unsupported algorithm for verification: $alg. " +
-                                    "Only HS256/HS384/HS512 are supported."
+                                    "Only HS256/HS384/HS512 are supported.",
                             )
                         }
                     } catch (e: Exception) {
@@ -403,16 +417,15 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         }
     }
 
-    /**
-     * Decodes a single base64url-encoded JWT part to a UTF-8 string.
-     */
+    /** Decodes a single base64url-encoded JWT part to a UTF-8 string. */
     private fun decodeJwtPart(part: String): String {
         // JWT uses base64url encoding (no padding)
-        val padded = when (part.length % 4) {
-            2 -> "$part=="
-            3 -> "$part="
-            else -> part
-        }
+        val padded =
+            when (part.length % 4) {
+                2 -> "$part=="
+                3 -> "$part="
+                else -> part
+            }
         val bytes = Base64.getUrlDecoder().decode(padded)
         return String(bytes, Charsets.UTF_8)
     }
@@ -422,13 +435,13 @@ class UtilitiesBridge(private val api: MontoyaApi) {
     // ---------------------------------------------------------------
 
     /**
-     * Iteratively attempts to decode the given data through multiple encoding
-     * layers (base64, URL encoding, hex) up to [maxDepth] levels.
+     * Iteratively attempts to decode the given data through multiple encoding layers (base64, URL
+     * encoding, hex) up to [maxDepth] levels.
      *
      * @param data The encoded data string.
      * @param maxDepth Maximum number of decoding iterations.
-     * @return JSON object with original value, final decoded value, and
-     *         an array of decoding steps taken.
+     * @return JSON object with original value, final decoded value, and an array of decoding steps
+     *   taken.
      */
     fun decodeSmart(data: String, maxDepth: Int): JsonObject = decodeSmartPure(data, maxDepth)
 
@@ -441,19 +454,21 @@ class UtilitiesBridge(private val api: MontoyaApi) {
         private val BASE64_PATTERN = Regex("^[A-Za-z0-9+/=\\-_]+$")
         private val HEX_PATTERN = Regex("^[0-9a-fA-F]+$")
 
-        private fun isPrintableDecoded(s: String): Boolean =
-            s.all { (it.code != 0xFFFD && !it.isISOControl()) || it == '\n' || it == '\r' || it == '\t' }
+        private fun isPrintableDecoded(s: String): Boolean = s.all {
+            (it.code != 0xFFFD && !it.isISOControl()) || it == '\n' || it == '\r' || it == '\t'
+        }
 
         private fun decodeOneLayer(current: String): Pair<String, String>? {
             // 1. Try base64 decode
             try {
                 val cleaned = current.trim()
                 if (cleaned.length >= 4 && cleaned.matches(BASE64_PATTERN)) {
-                    val decoded = try {
-                        String(Base64.getDecoder().decode(cleaned), Charsets.UTF_8)
-                    } catch (_: Exception) {
-                        String(Base64.getUrlDecoder().decode(cleaned), Charsets.UTF_8)
-                    }
+                    val decoded =
+                        try {
+                            String(Base64.getDecoder().decode(cleaned), Charsets.UTF_8)
+                        } catch (_: Exception) {
+                            String(Base64.getUrlDecoder().decode(cleaned), Charsets.UTF_8)
+                        }
                     if (decoded != current && isPrintableDecoded(decoded)) {
                         return "base64" to decoded
                     }
@@ -477,10 +492,10 @@ class UtilitiesBridge(private val api: MontoyaApi) {
             // 3. Try hex decode
             try {
                 val trimmed = current.trim()
-                if (trimmed.length >= 2 && trimmed.length % 2 == 0 && trimmed.matches(HEX_PATTERN)) {
-                    val decoded = trimmed.chunked(2)
-                        .map { it.toInt(16).toByte() }
-                        .toByteArray()
+                if (
+                    trimmed.length >= 2 && trimmed.length % 2 == 0 && trimmed.matches(HEX_PATTERN)
+                ) {
+                    val decoded = trimmed.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
                     val decodedStr = String(decoded, Charsets.UTF_8)
                     if (decodedStr != current && isPrintableDecoded(decodedStr)) {
                         return "hex" to decodedStr
@@ -503,12 +518,14 @@ class UtilitiesBridge(private val api: MontoyaApi) {
             while (depth < cap) {
                 val next = decodeOneLayer(current) ?: break
                 val (encoding, decoded) = next
-                steps.add(buildJsonObject {
-                    put("step", depth + 1)
-                    put("encoding", encoding)
-                    put("input", current)
-                    put("output", decoded)
-                })
+                steps.add(
+                    buildJsonObject {
+                        put("step", depth + 1)
+                        put("encoding", encoding)
+                        put("input", current)
+                        put("output", decoded)
+                    },
+                )
                 current = decoded
                 depth++
             }
@@ -525,42 +542,43 @@ class UtilitiesBridge(private val api: MontoyaApi) {
                 put("fully_decoded", fullyDecoded)
             }
         }
+
         /**
-         * Validates that [decodedBytes] plausibly holds a compressed stream of the
-         * declared [type] before it is handed to Burp for decompression. Rejects empty
-         * input and, for formats with a recognizable header (GZIP), input whose magic
-         * bytes do not match. DEFLATE (raw/zlib) and BROTLI have no reliable fixed magic,
-         * so only the empty-input guard applies there; the echo check downstream catches
-         * the rest.
+         * Validates that [decodedBytes] plausibly holds a compressed stream of the declared [type]
+         * before it is handed to Burp for decompression. Rejects empty input and, for formats with
+         * a recognizable header (GZIP), input whose magic bytes do not match. DEFLATE (raw/zlib)
+         * and BROTLI have no reliable fixed magic, so only the empty-input guard applies there; the
+         * echo check downstream catches the rest.
          *
          * Pure, API-free helper so it can be unit-tested without a live Burp API.
          */
         fun validateCompressedInput(decodedBytes: ByteArray, type: CompressionType) {
             if (decodedBytes.isEmpty()) {
                 throw IllegalArgumentException(
-                    "Cannot decompress empty input: 'data' decoded to zero bytes."
+                    "Cannot decompress empty input: 'data' decoded to zero bytes.",
                 )
             }
             if (type == CompressionType.GZIP) {
                 // GZIP streams always start with the magic bytes 0x1f 0x8b (RFC 1952).
-                val looksGzip = decodedBytes.size >= 2 &&
-                    (decodedBytes[0].toInt() and 0xFF) == 0x1f &&
-                    (decodedBytes[1].toInt() and 0xFF) == 0x8b
+                val looksGzip =
+                    decodedBytes.size >= 2 &&
+                        (decodedBytes[0].toInt() and 0xFF) == 0x1f &&
+                        (decodedBytes[1].toInt() and 0xFF) == 0x8b
                 if (!looksGzip) {
                     throw IllegalArgumentException(
                         "Input is not a valid GZIP stream: missing GZIP magic bytes " +
                             "(0x1f 0x8b). Check that 'algorithm' matches how the data was " +
-                            "compressed and that 'data' is the raw base64-encoded compressed bytes."
+                            "compressed and that 'data' is the raw base64-encoded compressed bytes.",
                     )
                 }
             }
         }
 
         /**
-         * Returns true when the decompressor produced output byte-for-byte identical to
-         * its compressed input, which indicates Burp silently echoed malformed/wrong-format
-         * data instead of decompressing it. A genuine compressed stream never round-trips
-         * to its own compressed form, so this is a safe failure signal. Pure helper.
+         * Returns true when the decompressor produced output byte-for-byte identical to its
+         * compressed input, which indicates Burp silently echoed malformed/wrong-format data
+         * instead of decompressing it. A genuine compressed stream never round-trips to its own
+         * compressed form, so this is a safe failure signal. Pure helper.
          */
         fun isEchoedDecompression(inputBytes: ByteArray, outputBytes: ByteArray): Boolean {
             return inputBytes.contentEquals(outputBytes)

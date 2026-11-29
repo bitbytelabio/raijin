@@ -558,6 +558,13 @@ pub fn node(conn: &Connection, p: &NodeParams) -> Result<Value> {
 }
 
 pub fn identity(conn: &Connection, p: &IdentityParams) -> Result<Value> {
+    if p.fingerprint.trim().is_empty() {
+        return Err(refused(
+            "fingerprint must not be empty; graph_summary lists the identities",
+            "fingerprint",
+            Vec::new(),
+        ));
+    }
     let label = p.label.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let changed = conn.execute(
         "UPDATE identity SET label=?1 WHERE fingerprint=?2",

@@ -1,6 +1,7 @@
 package io.bitbytelab.raijin.tools.bambda
 
 import io.bitbytelab.raijin.bridge.BambdaBridge
+import io.bitbytelab.raijin.core.asBooleanSafe
 import io.bitbytelab.raijin.tools.toolError
 import io.bitbytelab.raijin.tools.toolJsonResult
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -54,6 +55,13 @@ object BambdaTools {
                                     "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER",
                                 )
                             }
+                            putJsonObject("validate") {
+                                put("type", "boolean")
+                                put(
+                                    "description",
+                                    "Parse the lambda body as Java before importing and refuse it when it does not parse (default true). Type errors are not checked; Burp reports those in import_errors",
+                                )
+                            }
                         },
                     required = listOf("script"),
                 ),
@@ -73,6 +81,7 @@ object BambdaTools {
                         args.text("name"),
                         args.text("function"),
                         args.text("location"),
+                        validate = args["validate"].asBooleanSafe() ?: true,
                     ),
                 )
             } catch (e: Exception) {

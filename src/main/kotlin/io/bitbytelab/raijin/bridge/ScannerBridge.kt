@@ -6,6 +6,7 @@ import burp.api.montoya.scanner.audit.issues.AuditIssueConfidence
 import burp.api.montoya.scanner.audit.issues.AuditIssueSeverity
 import io.bitbytelab.raijin.bridge.internals.BurpInternals
 import io.bitbytelab.raijin.core.EnumValidation
+import io.bitbytelab.raijin.core.invalidArgument
 import io.bitbytelab.raijin.events.EventBus
 import io.bitbytelab.raijin.safety.SafeRegex
 import io.bitbytelab.raijin.state.StateManager
@@ -242,7 +243,8 @@ class ScannerBridge(
                 if (replaced != null) put("replaced", replaced.id)
             }
         } catch (e: InvalidCheckException) {
-            errorJson(e.message ?: "Invalid scan check")
+            val message = e.message ?: "Invalid scan check"
+            e.param?.let { invalidArgument(it, message) } ?: errorJson(message)
         } catch (e: UnsupportedOperationException) {
             errorJson("Scanner API is not available in Burp Suite Community Edition")
         } catch (e: Exception) {
@@ -322,10 +324,15 @@ class ScannerBridge(
             activePayloads: List<String>?,
             activeResponseMatch: String?,
         ): CheckDefinition {
-            if (checkName.isBlank()) throw InvalidCheckException("check_name must not be blank")
-            if (issueName.isBlank()) throw InvalidCheckException("issue_name must not be blank")
+            if (checkName.isBlank())
+                throw InvalidCheckException("check_name must not be blank", "check_name")
+            if (issueName.isBlank())
+                throw InvalidCheckException("issue_name must not be blank", "issue_name")
             EnumValidation.error(checkType, CHECK_TYPES, "check_type", required = true)?.let {
-                throw InvalidCheckException(it.getValue("error").jsonPrimitive.content)
+                throw InvalidCheckException(
+                    it.getValue("error").jsonPrimitive.content,
+                    "check_type",
+                )
             }
             val type = checkType.trim().lowercase()
 
@@ -334,9 +341,10 @@ class ScannerBridge(
                 if (pattern.isEmpty())
                     throw InvalidCheckException(
                         "$param is empty; an empty regex matches every response",
+                        param,
                     )
                 SafeRegex.validate(pattern, ignoreCase = true)?.let {
-                    throw InvalidCheckException("Invalid $param regex: $it")
+                    throw InvalidCheckException("Invalid $param regex: $it", param)
                 }
                 return CheckCondition(location, pattern, "matches")
             }
@@ -362,17 +370,20 @@ class ScannerBridge(
             if (type == "passive" && passiveConditions.isEmpty()) {
                 throw InvalidCheckException(
                     "A passive check needs passive_response_match and/or passive_header_match",
+                    "passive_response_match",
                 )
             }
             if (type == "active" && activeSteps == null) {
                 throw InvalidCheckException(
                     "An active check needs active_payloads and active_response_match",
+                    "active_payloads",
                 )
             }
             if (passiveConditions.isEmpty() && activeSteps == null) {
                 throw InvalidCheckException(
                     "check_type 'both' needs passive_response_match / passive_header_match, " +
                         "or active_payloads with active_response_match",
+                    "passive_response_match",
                 )
             }
 

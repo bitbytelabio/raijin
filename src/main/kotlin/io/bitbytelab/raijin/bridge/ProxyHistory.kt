@@ -8,6 +8,7 @@ import burp.api.montoya.proxy.ProxyWebSocketHistoryFilter
 import burp.api.montoya.proxy.ProxyWebSocketMessage
 import io.bitbytelab.raijin.bridge.ProxyBridge.Companion.MAX_PAGE_SIZE
 import io.bitbytelab.raijin.bridge.ProxyBridge.Companion.safe
+import io.bitbytelab.raijin.bridge.ProxyLimits.putClamped
 import io.bitbytelab.raijin.core.BodyText
 import io.bitbytelab.raijin.core.HistoryCriteria
 import io.bitbytelab.raijin.core.ProxyHistorySearch
@@ -112,10 +113,10 @@ internal class ProxyHistory(private val api: MontoyaApi) {
         }
 
         val allItems = api.proxy().history(filter)
-        val notes = mutableListOf<String>()
-        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, notes)
+        val clamped = mutableMapOf<String, Int>()
+        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, clamped)
         val slice =
-            page(allItems, safeStart, ProxyLimits.clamp("count", count, 0, MAX_PAGE_SIZE, notes))
+            page(allItems, safeStart, ProxyLimits.clamp("count", count, 0, MAX_PAGE_SIZE, clamped))
 
         return buildJsonObject {
             put("total_filtered", allItems.size)
@@ -139,7 +140,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                     }
                 },
             )
-            putNotes(notes)
+            putClamped(clamped)
         }
     }
 
@@ -212,13 +213,13 @@ internal class ProxyHistory(private val api: MontoyaApi) {
         }
 
         val matches = api.proxy().history(filter)
-        val notes = mutableListOf<String>()
-        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, notes)
+        val clamped = mutableMapOf<String, Int>()
+        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, clamped)
         val limited =
             page(
                 matches,
                 safeStart,
-                ProxyLimits.clamp("max_results", maxResults, 0, MAX_PAGE_SIZE, notes),
+                ProxyLimits.clamp("max_results", maxResults, 0, MAX_PAGE_SIZE, clamped),
             )
 
         return buildJsonObject {
@@ -245,7 +246,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                     }
                 },
             )
-            putNotes(notes)
+            putClamped(clamped)
         }
     }
 
@@ -286,10 +287,10 @@ internal class ProxyHistory(private val api: MontoyaApi) {
         val criteria = WebSocketHistoryCriteria(host, dirName, webSocketId, url)
 
         val allItems = api.proxy().webSocketHistory { item -> matchesCriteria(criteria, item) }
-        val notes = mutableListOf<String>()
-        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, notes)
+        val clamped = mutableMapOf<String, Int>()
+        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, clamped)
         val slice =
-            page(allItems, safeStart, ProxyLimits.clamp("count", count, 0, MAX_PAGE_SIZE, notes))
+            page(allItems, safeStart, ProxyLimits.clamp("count", count, 0, MAX_PAGE_SIZE, clamped))
 
         return buildJsonObject {
             put("total_filtered", allItems.size)
@@ -301,7 +302,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                     slice.forEach { item -> add(serializeWebSocketItem(item)) }
                 },
             )
-            putNotes(notes)
+            putClamped(clamped)
         }
     }
 
@@ -327,7 +328,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
             return buildJsonObject {
                 put(
                     "error",
-                    "proxy_websocket_history_search: 'pattern' is not a valid regex ($err).",
+                    "websocket.history_search: 'pattern' is not a valid regex ($err).",
                 )
             }
         }
@@ -361,13 +362,13 @@ internal class ProxyHistory(private val api: MontoyaApi) {
         }
 
         val matches = api.proxy().webSocketHistory(filter)
-        val notes = mutableListOf<String>()
-        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, notes)
+        val clamped = mutableMapOf<String, Int>()
+        val safeStart = ProxyLimits.clamp("start_index", startIndex, 0, Int.MAX_VALUE, clamped)
         val limited =
             page(
                 matches,
                 safeStart,
-                ProxyLimits.clamp("max_results", maxResults, 0, MAX_PAGE_SIZE, notes),
+                ProxyLimits.clamp("max_results", maxResults, 0, MAX_PAGE_SIZE, clamped),
             )
 
         return buildJsonObject {
@@ -383,7 +384,7 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                     limited.forEach { item -> add(serializeWebSocketItem(item)) }
                 },
             )
-            putNotes(notes)
+            putClamped(clamped)
         }
     }
 
@@ -630,10 +631,6 @@ internal class ProxyHistory(private val api: MontoyaApi) {
                 .coerceAtMost(items.size.toLong())
                 .toInt()
         return items.subList(start, end)
-    }
-
-    private fun JsonObjectBuilder.putNotes(notes: List<String>) {
-        if (notes.isNotEmpty()) put("notes", buildJsonArray { notes.forEach { add(it) } })
     }
 
     /**

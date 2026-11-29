@@ -220,7 +220,7 @@ object AutorizeTools {
                                 put("minimum", 1)
                                 put(
                                     "description",
-                                    "Max results (default 50; above ${AutorizeBridge.MAX_MATCH_PAGE} is served as ${AutorizeBridge.MAX_MATCH_PAGE} with a note)",
+                                    "Max results (default 50; above ${AutorizeBridge.MAX_MATCH_PAGE} is served as ${AutorizeBridge.MAX_MATCH_PAGE} and reported as count_clamped_to)",
                                 )
                             }
                             putJsonObject("match_id") {

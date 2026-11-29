@@ -48,6 +48,9 @@ pub struct ActionSpec {
     /// The action's own parameter schemas (not the group's merged ones), when the catalog has them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub properties: Option<serde_json::Map<String, Value>>,
+    /// The action's own MCP annotations, when the catalog has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotations: Option<Value>,
 }
 
 /// What a call name means in the catalog.

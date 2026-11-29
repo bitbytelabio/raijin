@@ -610,9 +610,9 @@ object ToolConsolidation {
 
     /**
      * For `catalog/tools.json`: each group's actions as `{action: {params, required, example,
-     * description, properties}}`, from the [members] (the fine-grained tools), with public
-     * parameter names, `example` as a `run` call, and the member's own description and parameter
-     * schemas (not the group's merged ones).
+     * description, properties, annotations}}`, from the [members] (the fine-grained tools), with
+     * public parameter names, `example` as a `run` call, and the member's own description and
+     * parameter schemas (not the group's merged ones).
      */
     fun actionCatalog(members: Map<String, Tool>): Map<String, JsonObject> = GROUPS.associate { g ->
         g.tool to
@@ -638,6 +638,7 @@ object ToolConsolidation {
                         )
                         tool.description?.let { put("description", modernize(it)) }
                         put("properties", modernizeProps(props) ?: JsonObject(emptyMap()))
+                        put("annotations", ToolHints.json(ToolHints.ofAction(g.tool, action)))
                     }
                 }
             }

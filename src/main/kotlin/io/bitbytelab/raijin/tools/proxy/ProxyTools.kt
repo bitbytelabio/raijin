@@ -143,7 +143,7 @@ object ProxyTools {
                             )
                             intProp(
                                 "count",
-                                "Maximum number of entries to return (default $DEFAULT_HISTORY_COUNT; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} with a note; 0 returns only total_filtered)",
+                                "Maximum number of entries to return (default $DEFAULT_HISTORY_COUNT; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} and reported as count_clamped_to; 0 returns only total_filtered)",
                                 min = 0,
                             )
                             putJsonObject("host") {
@@ -288,7 +288,7 @@ object ProxyTools {
                             }
                             intProp(
                                 "max_results",
-                                "Maximum number of results (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} with a note)",
+                                "Maximum number of results (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} and reported as max_results_clamped_to)",
                                 min = 0,
                             )
                             putJsonObject("in_scope_only") {
@@ -374,7 +374,7 @@ object ProxyTools {
                             )
                             intProp(
                                 "count",
-                                "Maximum number of entries to return (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} with a note)",
+                                "Maximum number of entries to return (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} and reported as count_clamped_to)",
                                 min = 0,
                             )
                             putJsonObject("host") {
@@ -444,7 +444,7 @@ object ProxyTools {
                             )
                             intProp(
                                 "max_results",
-                                "Maximum number of results (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} with a note)",
+                                "Maximum number of results (default 100; above ${ProxyBridge.MAX_PAGE_SIZE} is served as ${ProxyBridge.MAX_PAGE_SIZE} and reported as max_results_clamped_to)",
                                 min = 0,
                             )
                             intProp(
@@ -545,8 +545,8 @@ object ProxyTools {
             name = "proxy_intercept_hold",
             description =
                 "Hold proxied requests and/or responses that match the filters until you forward, edit or drop them " +
-                    "(Raijin's own queue; Burp's Intercept tab is separate). Messages are held just before they are sent, after " +
-                    "Burp's Intercept tab and the proxy rules, so what you see and edit is what goes on the wire. A held message " +
+                    "(Raijin's own queue; Burp's Intercept tab is separate). Messages are held as Burp receives them, after the " +
+                    "proxy rules and before Burp's Intercept tab; forward sends your edit on, drop stops the message in Burp. A held message " +
                     "nobody decides on within timeout_seconds is forwarded unchanged, and after 3 such timeouts in a row holding " +
                     "stops by itself, so traffic is never stuck. Call again to change the filters; action 'release' stops holding.",
             inputSchema =
@@ -588,12 +588,12 @@ object ProxyTools {
                             }
                             intProp(
                                 "timeout_seconds",
-                                "Seconds one message is held without a decision before it is forwarded unchanged (default ${HoldPolicy.DEFAULT_TIMEOUT_SECONDS}, 1-${HoldPolicy.MAX_TIMEOUT_SECONDS}; other values are clamped with a note)",
+                                "Seconds one message is held without a decision before it is forwarded unchanged (default ${HoldPolicy.DEFAULT_TIMEOUT_SECONDS}, 1-${HoldPolicy.MAX_TIMEOUT_SECONDS}; other values are clamped and reported as timeout_seconds_clamped_to)",
                                 min = 1,
                             )
                             intProp(
                                 "max_held",
-                                "Most messages held at once; more pass straight through (default ${HoldPolicy.DEFAULT_MAX_HELD}, 1-${HoldPolicy.MAX_HELD}; other values are clamped with a note)",
+                                "Most messages held at once; more pass straight through (default ${HoldPolicy.DEFAULT_MAX_HELD}, 1-${HoldPolicy.MAX_HELD}; other values are clamped and reported as max_held_clamped_to)",
                                 min = 1,
                             )
                             intProp(

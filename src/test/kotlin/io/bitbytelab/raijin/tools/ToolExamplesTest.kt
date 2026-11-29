@@ -144,9 +144,13 @@ class ToolExamplesTest {
          * Catalog examples that still show a `"<param>"` placeholder; lower it as real values are
          * added.
          */
-        // bambda.import joined the bambda group: an import action is destructive, so it has no
-        // hand-picked example and shows its script as a placeholder.
-        const val MAX_PLACEHOLDER_EXAMPLES = 9
+        const val MAX_PLACEHOLDER_EXAMPLES = 8
+
+        /**
+         * Examples whose action name reads as destructive but which only add: bambda.import without
+         * an id stores a new Bambda under a generated one and replaces nothing.
+         */
+        val ADDS_ONLY = setOf("bambda.import")
     }
 
     @Test
@@ -256,6 +260,7 @@ class ToolExamplesTest {
     fun `examples remove or stop nothing`() {
         val destructive =
             ToolExamples.EXAMPLES.keys.filter { key ->
+                if (key in ADDS_ONLY) return@filter false
                 val tool = key.substringBefore('.')
                 val action = key.substringAfter('.', "").ifEmpty { null }
                 ToolNames.destructive(tool, action, real.value.published.tools[tool]?.tool)

@@ -168,9 +168,6 @@ class ProxyBridgeTest {
     private fun ids(result: JsonObject, key: String = "id"): List<Int> =
         result["items"]!!.jsonArray.map { it.jsonObject[key]!!.jsonPrimitive.int }
 
-    private fun notes(result: JsonObject): List<String> =
-        result["notes"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
-
     // ---- history reads --------------------------------------------------
 
     @Test
@@ -259,24 +256,29 @@ class ProxyBridgeTest {
     }
 
     @Test
-    fun `paging values outside the supported range are served at the bound with a note instead of an error`() {
+    fun `paging values outside the supported range are served at the bound and reported as param_clamped_to`() {
         val b = bridge((1..1200).map { historyItem(it, "a.test", "GET", 200) })
 
         val oversized = b.getHistory(0, 5000, null, null, null, null, false)
         assertNull(oversized["error"])
         assertEquals(ProxyBridge.MAX_PAGE_SIZE, oversized["returned"]!!.jsonPrimitive.int)
-        assertTrue(notes(oversized).single().startsWith("count 5000"), notes(oversized).toString())
+        assertEquals(ProxyBridge.MAX_PAGE_SIZE, oversized["count_clamped_to"]!!.jsonPrimitive.int)
+        assertNull(oversized["notes"])
 
         val negativeStart = b.getHistory(-1, 1, null, null, null, null, false)
-        assertTrue(notes(negativeStart).single().startsWith("start_index -1"))
+        assertEquals(0, negativeStart["start_index_clamped_to"]!!.jsonPrimitive.int)
+        val inRange = b.getHistory(0, 10, null, null, null, null, false)
         assertTrue(
-            notes(b.getHistory(0, 10, null, null, null, null, false)).isEmpty(),
-            "an in-range page has no notes",
+            inRange.keys.none { it.endsWith("_clamped_to") },
+            "an in-range page reports no clamp",
         )
 
         val search = b.searchHistory("GET", "request", false, 2000, false)
         assertEquals(ProxyBridge.MAX_PAGE_SIZE, search["returned"]!!.jsonPrimitive.int)
-        assertTrue(notes(search).single().startsWith("max_results 2000"))
+        assertEquals(
+            ProxyBridge.MAX_PAGE_SIZE,
+            search["max_results_clamped_to"]!!.jsonPrimitive.int,
+        )
     }
 
     @Test
@@ -361,7 +363,7 @@ class ProxyBridgeTest {
 
         val capped = b.getWebSocketHistory(0, 4000, null, null)
         assertEquals(3, capped["returned"]!!.jsonPrimitive.int)
-        assertTrue(notes(capped).single().startsWith("count 4000"))
+        assertEquals(ProxyBridge.MAX_PAGE_SIZE, capped["count_clamped_to"]!!.jsonPrimitive.int)
     }
 
     // ---- rules ----------------------------------------------------------

@@ -127,7 +127,7 @@ class OrganizerBridge(
                     ?: return buildJsonObject {
                         put(
                             "error",
-                            "No Organizer item found with id $id (use organizer_get_items to find it)",
+                            "No Organizer item found with id $id (use organizer.get_items to find it)",
                         )
                         put("code", "not_found")
                     }
@@ -266,7 +266,7 @@ class OrganizerBridge(
                 ?: return buildJsonObject {
                     put(
                         "error",
-                        "No Organizer item found with id $id (use organizer_get_items to find it)",
+                        "No Organizer item found with id $id (use organizer.get_items to find it)",
                     )
                 }
 

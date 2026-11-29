@@ -16,7 +16,7 @@ import kotlinx.serialization.json.putJsonArray
  * config.*_add/_set/_register, custom_check.*_create*, http_rule.*_create/_set,
  * http_state.cookie_jar_set, organizer.send, sitemap.add_*, scanner.create_issue,
  * scanner.register_check, scanner_task.add_request, turbo_run.save_to_organizer,
- * http_state.cookie_jar_edit, api_import_openapi, proxy_auto_auth) or send traffic
+ * http_state.cookie_jar_edit, api_import_openapi, proxy_auto_auth, bambda.import) or send traffic
  * (http_send_request, http_send_raw_bytes, http_send_pipeline, http_fuzz, http_race,
  * recon.fingerprint, probe.*, turbo_run.start, scanner.start_crawl, websocket.*) to example.com.
  * None removes or stops anything (ToolExamplesTest). Keyed by `tool` or `tool.action`; the
@@ -140,6 +140,11 @@ internal object ToolExamples {
                 },
             "bambda.templates" to EMPTY,
             "bambda.list" to EMPTY,
+            "bambda.import" to
+                buildJsonObject {
+                    put("script", "return requestResponse.hasResponse();")
+                    put("name", "Responses only")
+                },
             "burp.internals" to EMPTY,
             "burp.extensions" to EMPTY,
             "tabs.repeater_list" to EMPTY,

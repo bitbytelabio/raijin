@@ -351,7 +351,7 @@ class SitemapBridge(
                     put("matched_count", 0)
                     put(
                         "error",
-                        "No site map entry found with URL '$url' (use sitemap_query to find the exact URL)",
+                        "No site map entry found with URL '$url' (use sitemap.query to find the exact URL)",
                     )
                 }
 

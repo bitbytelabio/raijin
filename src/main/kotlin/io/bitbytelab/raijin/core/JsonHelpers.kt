@@ -507,3 +507,10 @@ fun JsonElement?.asBooleanSafe(): Boolean? {
         else -> null
     }
 }
+
+/** A tool result refusing argument [param]: `{error, code: invalid_arguments, param}`. */
+fun invalidArgument(param: String, message: String): JsonObject = buildJsonObject {
+    put("error", message)
+    put("code", "invalid_arguments")
+    put("param", param)
+}

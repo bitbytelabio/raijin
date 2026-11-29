@@ -1,6 +1,13 @@
 package io.bitbytelab.raijin.jwt
 
 import io.bitbytelab.raijin.bridge.JwtBridge
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -9,13 +16,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class JwtJoseTest {
     private val token =
@@ -121,8 +121,28 @@ class JwtJoseTest {
         assertEquals("ES256", decoded.alg)
         assertEquals(
             byteArrayOf(0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x00).toList(),
-            Jwt.b64UrlDecode(decoded.signature).toList()
+            Jwt.b64UrlDecode(decoded.signature).toList(),
         )
+    }
+
+    @Test
+    fun `exporting a key without a public form names include_private, and a bad format names format`() {
+        val bridge = JwtBridge(load = { null }, save = null)
+        val id = bridge.keys(action = "generate", kty = "oct")["key_id"]!!.jsonPrimitive.content
+
+        val refused = bridge.keys(action = "export", keyId = id)
+        assertEquals(
+            "invalid_arguments",
+            refused["code"]?.jsonPrimitive?.content,
+            refused.toString(),
+        )
+        assertEquals("include_private", refused["param"]?.jsonPrimitive?.content)
+        assertTrue(
+            bridge.keys(action = "export", keyId = id, includePrivate = true).containsKey("jwk"),
+        )
+
+        val badFormat = bridge.keys(action = "export", keyId = id, format = "der")
+        assertEquals("format", badFormat["param"]?.jsonPrimitive?.content)
     }
 
     @Test
@@ -147,7 +167,10 @@ class JwtJoseTest {
 
         val restored = JwtBridge(load = { saved.last() }, save = null)
         val again = restored.keys(action = "list")
-        assertEquals(id, again["keys"]!!.jsonArray.first().jsonObject["key_id"]?.jsonPrimitive?.content)
+        assertEquals(
+            id,
+            again["keys"]!!.jsonArray.first().jsonObject["key_id"]?.jsonPrimitive?.content,
+        )
     }
 
     @Test
@@ -162,18 +185,36 @@ class JwtJoseTest {
         val sealed = JwtJose.encryptPassword("for the password holder", "hunter2", null, null)
         assertEquals("for the password holder", JwtJose.decryptPassword(sealed, "hunter2"))
 
-        // The target writes the header. Nimbus 9.x would run PBKDF2 p2c times before it checks the tag.
+        // The target writes the header. Nimbus 9.x would run PBKDF2 p2c times before it checks the
+        // tag.
         val parts = sealed.split('.')
         val header = Json.parseToJsonElement(Jwt.b64UrlDecode(parts[0]).decodeToString()).jsonObject
         val hostile = JsonObject(header + ("p2c" to JsonPrimitive(1_000_001)))
-        val forged = (listOf(Jwt.b64UrlEncode(hostile.toString())) + parts.drop(1)).joinToString(".")
-        val failure = assertFailsWith<IllegalArgumentException> { JwtJose.decryptPassword(forged, "hunter2") }
+        val forged =
+            (listOf(Jwt.b64UrlEncode(hostile.toString())) + parts.drop(1)).joinToString(".")
+        val failure =
+            assertFailsWith<IllegalArgumentException> { JwtJose.decryptPassword(forged, "hunter2") }
         assertTrue("p2c" in failure.message.orEmpty(), failure.message)
 
         // jwt_attack(mode=decrypt) reports it as the tool error.
         val bridge = JwtBridge(load = { null }, save = null)
-        val imported = bridge.keys(action = "import", password = "hunter2")["imported"]!!.jsonArray.single().jsonObject
-        val result = bridge.attack(forged, "decrypt", null, null, null, null, null, keyId = imported["key_id"]!!.jsonPrimitive.content)
+        val imported =
+            bridge
+                .keys(action = "import", password = "hunter2")["imported"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        val result =
+            bridge.attack(
+                forged,
+                "decrypt",
+                null,
+                null,
+                null,
+                null,
+                null,
+                keyId = imported["key_id"]!!.jsonPrimitive.content,
+            )
         assertTrue("p2c" in result["error"]?.jsonPrimitive?.content.orEmpty(), result.toString())
     }
 }

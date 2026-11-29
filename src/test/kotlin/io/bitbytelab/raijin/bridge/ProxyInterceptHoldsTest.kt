@@ -3,13 +3,6 @@ package io.bitbytelab.raijin.bridge
 import burp.api.montoya.http.message.requests.HttpRequest
 import burp.api.montoya.http.message.responses.HttpResponse
 import io.bitbytelab.raijin.events.EventBus
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -21,40 +14,58 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 /**
  * The proxy intercept tools end to end, with fake Montoya messages: what the agent sees of a held
- * message, how its edits and decisions reach the proxy thread, and that a message nobody decides
- * on goes through by itself.
+ * message, how its edits and decisions reach the proxy thread, and that a message nobody decides on
+ * goes through by itself.
  */
 class ProxyInterceptHoldsTest {
 
     private val eventBus = EventBus()
     private val holds = ProxyInterceptHolds(eventBus)
 
-    @AfterTest
-    fun unload() = holds.shutdown()
+    @AfterTest fun unload() = holds.shutdown()
 
-    private val ordersRequest = FakeMessage(
-        method = "GET",
-        url = "https://app.test/api/orders?id=1",
-        path = "/api/orders?id=1",
-        headers = listOf("Host" to "app.test", "Cookie" to "session=admin"),
-    )
+    private val ordersRequest =
+        FakeMessage(
+            method = "GET",
+            url = "https://app.test/api/orders?id=1",
+            path = "/api/orders?id=1",
+            headers = listOf("Host" to "app.test", "Cookie" to "session=admin"),
+        )
 
-    private fun arm(target: String? = null, timeoutSeconds: Int? = 60, matchUrl: String? = null): JsonObject =
-        holds.arm(target, null, matchUrl, null, false, timeoutSeconds, null, null)
+    private fun arm(
+        target: String? = null,
+        timeoutSeconds: Int? = 60,
+        matchUrl: String? = null,
+    ): JsonObject = holds.arm(target, null, matchUrl, null, false, timeoutSeconds, null, null)
 
     /** Offers [request] on a thread of its own, as Burp's proxy thread would. */
-    private fun holdRequestAsync(request: HttpRequest, messageId: Int = 1): CompletableFuture<ProxyInterceptHolds.Offered<HttpRequest>?> {
+    private fun holdRequestAsync(
+        request: HttpRequest,
+        messageId: Int = 1,
+    ): CompletableFuture<ProxyInterceptHolds.Offered<HttpRequest>?> {
         val result = CompletableFuture<ProxyInterceptHolds.Offered<HttpRequest>?>()
         thread(isDaemon = true) { result.complete(holds.holdRequest(messageId, request) { true }) }
         return result
     }
 
-    private fun holdResponseAsync(response: HttpResponse, request: HttpRequest): CompletableFuture<ProxyInterceptHolds.Offered<HttpResponse>?> {
+    private fun holdResponseAsync(
+        response: HttpResponse,
+        request: HttpRequest,
+    ): CompletableFuture<ProxyInterceptHolds.Offered<HttpResponse>?> {
         val result = CompletableFuture<ProxyInterceptHolds.Offered<HttpResponse>?>()
-        thread(isDaemon = true) { result.complete(holds.holdResponse(7, response, request) { true }) }
+        thread(isDaemon = true) {
+            result.complete(holds.holdResponse(7, response, request) { true })
+        }
         return result
     }
 
@@ -63,8 +74,11 @@ class ProxyInterceptHoldsTest {
         val deadline = System.currentTimeMillis() + 5_000
         while (true) {
             val listed = holds.listHeld(1, true, null)
-            if (listed["held"]!!.jsonPrimitive.int >= count) return listed["messages"]!!.jsonArray.map { it.jsonObject }
-            check(System.currentTimeMillis() < deadline) { "only ${listed["held"]} of $count messages were held" }
+            if (listed["held"]!!.jsonPrimitive.int >= count)
+                return listed["messages"]!!.jsonArray.map { it.jsonObject }
+            check(System.currentTimeMillis() < deadline) {
+                "only ${listed["held"]} of $count messages were held"
+            }
         }
     }
 
@@ -73,7 +87,7 @@ class ProxyInterceptHoldsTest {
     private fun JsonObject.text(key: String) = this[key]!!.jsonPrimitive.content
 
     @Test
-    fun `arming checks the filters and clamps the limits with a note`() {
+    fun `arming checks the filters and reports clamped limits as param_clamped_to`() {
         assertNotNull(holds.arm("sideways", null, null, null, false, null, null, null)["error"])
         assertNotNull(holds.arm(null, "[a-", null, null, false, null, null, null)["error"])
         assertNotNull(holds.arm(null, null, "(", null, false, null, null, null)["error"])
@@ -87,9 +101,11 @@ class ProxyInterceptHoldsTest {
         assertEquals(1, armed["max_held"]!!.jsonPrimitive.int)
         assertEquals(3, armed["remaining_messages"]!!.jsonPrimitive.int)
         assertEquals(
-            listOf("timeout_seconds 5000 is outside 1..600; used 600", "max_held 0 is outside 1..200; used 1"),
-            armed["notes"]!!.jsonArray.map { it.jsonPrimitive.content },
+            HoldPolicy.MAX_TIMEOUT_SECONDS,
+            armed["timeout_seconds_clamped_to"]!!.jsonPrimitive.int,
         )
+        assertEquals(1, armed["max_held_clamped_to"]!!.jsonPrimitive.int)
+        assertNull(armed["notes"])
         assertTrue(eventBus.getEventsByType(listOf("proxy.intercept.hold")).isNotEmpty())
     }
 
@@ -98,7 +114,14 @@ class ProxyInterceptHoldsTest {
         assertNull(holds.holdRequest(1, fakeRequest(ordersRequest)) { true }, "not armed")
 
         arm(target = "request", matchUrl = "/api/")
-        assertNull(holds.holdRequest(1, fakeRequest(ordersRequest.copy(url = "https://app.test/static/app.js"))) { true })
+        assertNull(
+            holds.holdRequest(
+                1,
+                fakeRequest(ordersRequest.copy(url = "https://app.test/static/app.js")),
+            ) {
+                true
+            },
+        )
         assertNull(
             holds.holdResponse(1, fakeResponse(FakeMessage()), fakeRequest(ordersRequest)) { true },
             "responses are not held when the target is 'request'",
@@ -119,10 +142,17 @@ class ProxyInterceptHoldsTest {
         assertTrue(entry["expires_in_ms"]!!.jsonPrimitive.long in 1..60_000)
         val id = entry["id"]!!.jsonPrimitive.long
 
-        val forwarded = holds.forward(
-            id, false,
-            InterceptEdit(method = "POST", path = "/api/orders?id=2", setHeaders = mapOf("cookie" to "session=low"), removeHeaders = listOf("X-Absent")),
-        )
+        val forwarded =
+            holds.forward(
+                id,
+                false,
+                InterceptEdit(
+                    method = "POST",
+                    path = "/api/orders?id=2",
+                    setHeaders = mapOf("cookie" to "session=low"),
+                    removeHeaders = listOf("X-Absent"),
+                ),
+            )
         assertNull(forwarded["error"])
         assertTrue(forwarded["modified"]!!.jsonPrimitive.boolean)
 
@@ -131,7 +161,10 @@ class ProxyInterceptHoldsTest {
         assertTrue(offered.decided)
         assertEquals("POST", offered.message.method())
         assertEquals("/api/orders?id=2", offered.message.path())
-        assertEquals(listOf("Host" to "app.test", "Cookie" to "session=low"), offered.message.headerPairs())
+        assertEquals(
+            listOf("Host" to "app.test", "Cookie" to "session=low"),
+            offered.message.headerPairs(),
+        )
 
         val released = eventBus.getEventsByType(listOf("proxy.intercept.released")).single().data
         assertEquals("forward", released.text("verdict"))
@@ -143,14 +176,27 @@ class ProxyInterceptHoldsTest {
     @Test
     fun `an edit that does not fit the message is refused and the message stays held`() {
         arm(target = "response")
-        val proxyThread = holdResponseAsync(fakeResponse(FakeMessage(status = 200, body = "{}")), fakeRequest(ordersRequest))
+        val proxyThread =
+            holdResponseAsync(
+                fakeResponse(FakeMessage(status = 200, body = "{}")),
+                fakeRequest(ordersRequest),
+            )
         val id = awaitHeld(1).single()["id"]!!.jsonPrimitive.long
 
-        assertTrue("held request" in holds.forward(id, false, InterceptEdit(method = "PUT")).text("error"))
-        assertTrue("'status_code'" in holds.forward(id, false, InterceptEdit(statusCode = 70_000)).text("error"))
+        assertTrue(
+            "held request" in holds.forward(id, false, InterceptEdit(method = "PUT")).text("error"),
+        )
+        assertTrue(
+            "'status_code'" in
+                holds.forward(id, false, InterceptEdit(statusCode = 70_000)).text("error"),
+        )
         assertEquals(1, holds.listHeld(0, false, null)["held"]!!.jsonPrimitive.int)
 
-        assertNull(holds.forward(id, false, InterceptEdit(statusCode = 500, body = "{\"admin\":true}"))["error"])
+        assertNull(
+            holds
+                .forward(id, false, InterceptEdit(statusCode = 500, body = "{\"admin\":true}"))[
+                    "error"],
+        )
         val offered = assertNotNull(proxyThread.result())
         assertEquals(500, offered.message.statusCode().toInt())
         assertEquals("{\"admin\":true}", offered.message.bodyToString())
@@ -168,7 +214,10 @@ class ProxyInterceptHoldsTest {
         val late = holds.forward(id, false, InterceptEdit())
         assertEquals("Message $id is no longer held: it was already dropped.", late.text("error"))
         assertTrue("No held message" in holds.drop(9_999, false).text("error"))
-        assertNotNull(holds.forward(null, false, InterceptEdit())["error"], "an id or all=true is needed")
+        assertNotNull(
+            holds.forward(null, false, InterceptEdit())["error"],
+            "an id or all=true is needed",
+        )
     }
 
     @Test
@@ -194,10 +243,14 @@ class ProxyInterceptHoldsTest {
     fun `forwarding all and releasing send everything on unchanged`() {
         arm(target = "request")
         val first = holdRequestAsync(fakeRequest(ordersRequest), messageId = 1)
-        val second = holdRequestAsync(fakeRequest(ordersRequest.copy(path = "/api/cart")), messageId = 2)
+        val second =
+            holdRequestAsync(fakeRequest(ordersRequest.copy(path = "/api/cart")), messageId = 2)
         awaitHeld(2)
 
-        assertNotNull(holds.forward(null, true, InterceptEdit(body = "x"))["error"], "an edit applies to one message")
+        assertNotNull(
+            holds.forward(null, true, InterceptEdit(body = "x"))["error"],
+            "an edit applies to one message",
+        )
         assertEquals(2, holds.forward(null, true, InterceptEdit())["forwarded"]!!.jsonPrimitive.int)
         listOf(first, second).forEach {
             val offered = assertNotNull(it.result())
@@ -211,7 +264,10 @@ class ProxyInterceptHoldsTest {
         assertFalse(release["armed"]!!.jsonPrimitive.boolean)
         assertEquals(1, release["released"]!!.jsonPrimitive.int)
         assertFalse(assertNotNull(third.result()).decided)
-        assertNull(holds.holdRequest(4, fakeRequest(ordersRequest)) { true }, "released: nothing is held any more")
+        assertNull(
+            holds.holdRequest(4, fakeRequest(ordersRequest)) { true },
+            "released: nothing is held any more",
+        )
     }
 
     @Test

@@ -64,6 +64,17 @@ class HttpRaceTest {
         "GET /$i HTTP/1.1\r\nHost: h\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
 
     @Test
+    fun `without a sync a cleartext target gets last_byte, since Burp has no HTTP 2 without TLS`() {
+        assertEquals(HttpRace.Sync.LAST_BYTE, HttpRace.Sync.defaultFor(null, false))
+        assertEquals(HttpRace.Sync.SINGLE_PACKET, HttpRace.Sync.defaultFor(null, true))
+        assertEquals(HttpRace.Sync.LAST_BYTE, HttpRace.Sync.defaultFor("HTTP_1", true))
+        assertEquals(
+            HttpRace.Sync.SINGLE_PACKET,
+            HttpRace.Sync.defaultFor("HTTP_2_IGNORE_ALPN", false),
+        )
+    }
+
+    @Test
     fun `every prefix is written before any final byte is released`() {
         val log = Collections.synchronizedList(ArrayList<String>())
         val requests = (0 until 6).map(::request)

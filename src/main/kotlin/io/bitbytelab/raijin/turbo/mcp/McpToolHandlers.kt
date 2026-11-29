@@ -9,7 +9,6 @@ import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 
 /**
  * @param scopeAdvice scope advice for a URL (a `scope_warning` text, or null when in scope).
@@ -62,16 +61,15 @@ class McpToolHandlers(
             manager.getRun(runId)
                 ?: return mapOf("error" to runNotFoundMessage(runId), "saved" to emptyList<Int>())
 
-        val itemList: JsonArray =
-            try {
-                Json.parseToJsonElement(items).jsonArray
-            } catch (e: Exception) {
-                return mapOf(
+        val itemList =
+            runCatching { Json.parseToJsonElement(items) }.getOrNull() as? JsonArray
+                ?: return mapOf(
+                    "error" to
+                        "Parameter 'items' must be a JSON array of {\"request_id\": <int>, \"notes\": \"...\"} objects, got: ${items.take(80)}",
+                    "code" to "invalid_arguments",
+                    "param" to "items",
                     "saved" to emptyList<Int>(),
-                    "errors" to
-                        listOf(mapOf("error" to "items must be a JSON array: ${e.message}")),
                 )
-            }
 
         val saved = mutableListOf<Int>()
         val errors = mutableListOf<Map<String, Any>>()

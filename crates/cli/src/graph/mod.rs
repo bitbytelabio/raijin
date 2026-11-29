@@ -170,12 +170,13 @@ pub struct NodeParams {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
-#[serde(default)]
 pub struct IdentityParams {
+    #[serde(default)]
     pub project: Option<String>,
     /// Fingerprint from `graph_summary` `identities` (`cookie:...`, `jwt:...`, `auth:...`).
     pub fingerprint: String,
     /// Name shown instead of the fingerprint (`alice`, `admin`); empty or absent clears it.
+    #[serde(default)]
     pub label: Option<String>,
 }
 

@@ -169,7 +169,13 @@
             "do": "ai.status"
           },
           "description": "Check whether Burp Suite's AI feature is enabled and available. Returns the current AI status. This feature is only available in Burp Suite Professional 2025+ editions.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "prompt": {
           "params": [
@@ -198,6 +204,11 @@
               "type": "string",
               "description": "Additional background context for the AI"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         }
       },
@@ -329,6 +340,12 @@
               "type": "string",
               "description": "The raw HTTP request to analyze"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "response": {
@@ -348,6 +365,12 @@
               "type": "string",
               "description": "The raw HTTP response to analyze"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "find_reflected": {
@@ -382,6 +405,12 @@
                 "type": "string"
               }
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "extract_params": {
@@ -401,6 +430,12 @@
               "type": "string",
               "description": "The raw HTTP request"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "insertion_points": {
@@ -441,6 +476,12 @@
               "type": "boolean",
               "description": "Whether to use HTTPS (default: port==443)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "diff": {
@@ -478,6 +519,12 @@
               ],
               "description": "What item1 and item2 are"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "response_body_search": {
@@ -510,6 +557,12 @@
               "type": "boolean",
               "description": "Restrict to in-scope URLs (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "http_keywords": {
@@ -546,6 +599,12 @@
               "type": "boolean",
               "description": "Whether matching is case-sensitive (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "http_variations": {
@@ -571,6 +630,12 @@
               },
               "description": "Array of raw HTTP response strings (at least 2)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -798,7 +863,7 @@
           "count": {
             "type": "integer",
             "minimum": 1,
-            "description": "Max results (default 50; above 500 is served as 500 with a note) [actions: list_matches]"
+            "description": "Max results (default 50; above 500 is served as 500 and reported as count_clamped_to) [actions: list_matches]"
           },
           "match_id": {
             "type": "integer",
@@ -887,6 +952,11 @@
               "type": "boolean",
               "description": "Whether the rule taps traffic (default true on create; omit on an update to keep the existing value — it does NOT re-enable a disabled rule)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "list_rules": {
@@ -896,7 +966,13 @@
             "do": "autorize.list_rules"
           },
           "description": "List configured live Autorize-style tap rules.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "remove_rule": {
           "params": [
@@ -914,6 +990,11 @@
               "type": "string",
               "description": "Rule id from autorize.set_rule/autorize.list_rules"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "list_matches": {
@@ -952,7 +1033,7 @@
             "count": {
               "type": "integer",
               "minimum": 1,
-              "description": "Max results (default 50; above 500 is served as 500 with a note)"
+              "description": "Max results (default 50; above 500 is served as 500 and reported as count_clamped_to)"
             },
             "match_id": {
               "type": "integer",
@@ -963,6 +1044,12 @@
               "type": "boolean",
               "description": "Include each identity's replayed request and response in the list (default false: identity, status and response length only)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "clear_matches": {
@@ -984,6 +1071,11 @@
               "type": "boolean",
               "description": "Also forget which endpoints were already tested (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         }
       },
@@ -995,7 +1087,7 @@
     },
     {
       "name": "bambda",
-      "description": "Bambda library: import, templates, list, remove.\nCall one action as bambda.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"bambda.templates\"}\n- bambda.import(script*, name, function, location): Import a Bambda into Burp Suite.\n- bambda.templates(): Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must ret...\n- bambda.list(): List the Bambdas in Burp's Bambda library (Burp internals): id, name, function and location.\n- bambda.remove(id*): Delete a Bambda from Burp's Bambda library (Burp internals) by its id from bambda.list.",
+      "description": "Bambda library: import, templates, list, remove.\nCall one action as bambda.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"bambda.templates\"}\n- bambda.import(script*, name, function, location, validate): Import a Bambda into Burp Suite.\n- bambda.templates(): Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must ret...\n- bambda.list(): List the Bambdas in Burp's Bambda library (Burp internals): id, name, function and location.\n- bambda.remove(id*): Delete a Bambda from Burp's Bambda library (Burp internals) by its id from bambda.list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1025,6 +1117,10 @@
             "type": "string",
             "description": "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER [actions: import]"
           },
+          "validate": {
+            "type": "boolean",
+            "description": "Parse the lambda body as Java before importing and refuse it when it does not parse (default true). Type errors are not checked; Burp reports those in import_errors [actions: import]"
+          },
           "id": {
             "type": "string",
             "description": "Bambda id from bambda.list [actions: remove]"
@@ -1041,14 +1137,16 @@
             "script",
             "name",
             "function",
-            "location"
+            "location",
+            "validate"
           ],
           "required": [
             "script"
           ],
           "example": {
             "do": "bambda.import",
-            "script": "<script>"
+            "script": "return requestResponse.hasResponse();",
+            "name": "Responses only"
           },
           "description": "Import a Bambda into Burp Suite. A real .bambda file is a YAML-ish envelope — id, name, function, location, then a 'source:' block holding the Java-like lambda body — not a bare lambda expression. 'script' may be that envelope (header keys at the start of a line, in any order, comments allowed), or just the bare lambda body, which is wrapped using 'name'/'function'/'location' (or sensible defaults) and a generated id. An envelope missing id, name, function or location gets them the same way. The result carries the Bambda's 'id'; importing that id again replaces it. Use bambda.templates for the format, the known functions and locations, and starting points.",
           "properties": {
@@ -1067,7 +1165,16 @@
             "location": {
               "type": "string",
               "description": "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER"
+            },
+            "validate": {
+              "type": "boolean",
+              "description": "Parse the lambda body as Java before importing and refuse it when it does not parse (default true). Type errors are not checked; Burp reports those in import_errors"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "templates": {
@@ -1077,7 +1184,13 @@
             "do": "bambda.templates"
           },
           "description": "Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must return), and a starting lambda body for each kind: proxy, WebSocket, Logger and site map filters, a custom column, match and replace, a Repeater custom action, and passive and active scan checks. Pass a template's 'source' to bambda.import as 'script' with its name, function and location. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "list": {
           "params": [],
@@ -1086,7 +1199,13 @@
             "do": "bambda.list"
           },
           "description": "List the Bambdas in Burp's Bambda library (Burp internals): id, name, function and location. Built-in templates are not in the library; bambda.templates lists them.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "remove": {
           "params": [
@@ -1104,6 +1223,11 @@
               "type": "string",
               "description": "Bambda id from bambda.list"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -1175,7 +1299,13 @@
             "do": "burp.version"
           },
           "description": "Get Burp Suite version information including product name, version number, build number, and edition (Professional/Community).",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "export_project_config": {
           "params": [
@@ -1194,6 +1324,12 @@
                 "type": "string"
               }
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "export_user_config": {
@@ -1213,6 +1349,12 @@
                 "type": "string"
               }
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "import_project_config": {
@@ -1232,6 +1374,11 @@
               "type": "string",
               "description": "Project config JSON to import"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "import_user_config": {
@@ -1251,6 +1398,11 @@
               "type": "string",
               "description": "User config JSON to import"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "task_engine_state": {
@@ -1260,7 +1412,13 @@
             "do": "burp.task_engine_state"
           },
           "description": "Get the current state of Burp Suite's task execution engine (running or paused). The task engine controls whether background tasks like scanning and crawling are actively executing.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "task_engine_set": {
           "params": [
@@ -1283,6 +1441,11 @@
               ],
               "description": "Engine state"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "command_line_args": {
@@ -1292,7 +1455,13 @@
             "do": "burp.command_line_args"
           },
           "description": "Get the command line arguments that were used to launch Burp Suite. Returns the arguments as a list of strings.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "shutdown": {
           "params": [
@@ -1308,6 +1477,11 @@
               "type": "boolean",
               "description": "Prompt user with confirmation dialog (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "project_info": {
@@ -1317,7 +1491,13 @@
             "do": "burp.project_info"
           },
           "description": "Get information about the current Burp Suite project including its name, unique identifier, and description. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "extension_info": {
           "params": [],
@@ -1326,7 +1506,13 @@
             "do": "burp.extension_info"
           },
           "description": "Get comprehensive information about the Raijin extension including its version, filename, Burp Suite version/edition, MCP server bind host and ports, remote-access state (auth_required, source IP and host allowlists; never the token), active runtime state (proxy rules, traffic rules, session rules, scan tasks, WebSocket connections, Collaborator clients), and registered handlers (scan checks, payload processors). No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "internals": {
           "params": [],
@@ -1335,7 +1521,13 @@
             "do": "burp.internals"
           },
           "description": "Which Burp internals Raijin can use on this Burp build: the build, its name map, supported builds, and each anchor ok or the reason it fails. Run after a Burp upgrade.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "extensions": {
           "params": [],
@@ -1344,7 +1536,13 @@
             "do": "burp.extensions"
           },
           "description": "List every extension in Burp's Extensions > Installed (Burp internals), Raijin included: name, type (e.g. JAVA_LOCAL_JAR, JAVA_BAPP, PYTHON_LOCAL), file and whether it is loaded.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -1434,7 +1632,12 @@
             "do": "collaborator.create_client"
           },
           "description": "Create a Burp Collaborator client for out-of-band (OOB) payloads; its secret key is saved in the Burp project, so it survives an extension reload. Returns a client ID and the Collaborator server address; collaborator.list_clients shows what is registered. Pro edition only.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
+          }
         },
         "restore_client": {
           "params": [
@@ -1452,6 +1655,11 @@
               "type": "string",
               "description": "Base64-encoded secret key"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "get_secret": {
@@ -1470,6 +1678,12 @@
               "type": "string",
               "description": "Collaborator client id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "generate_payload": {
@@ -1493,6 +1707,11 @@
               "type": "string",
               "description": "Custom data to embed in the payload, echoed back by its interactions (up to 16 alphanumeric characters)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "default_payload": {
@@ -1509,6 +1728,12 @@
               "type": "boolean",
               "description": "Omit the server location from the payload (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "poll": {
@@ -1562,6 +1787,11 @@
               "maximum": 1000000,
               "description": "Truncate each HTTP body and SMTP conversation at N characters (default 200000)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "server_info": {
@@ -1580,6 +1810,12 @@
               "type": "string",
               "description": "Collaborator client id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "remove_client": {
@@ -1598,6 +1834,11 @@
               "type": "string",
               "description": "Collaborator client id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "list_clients": {
@@ -1607,7 +1848,13 @@
             "do": "collaborator.list_clients"
           },
           "description": "List the Collaborator clients registered in this Burp project, including the ones restored after an extension reload. Per client: client_id, server, created_at, restored, persisted (secret key saved in the project), payloads_generated and interactions_recorded (what collaborator.poll has fetched so far; this tool does not contact the Collaborator server). A saved client that Burp could not restore is listed under 'unrestored' with the reason.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -1765,7 +2012,13 @@
             "do": "config.proxy_listeners_list"
           },
           "description": "List all configured proxy listeners in the current Burp Suite project. Returns each listener's interface binding, TLS settings, and redirect configuration. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "proxy_listener_add": {
           "params": [
@@ -1806,6 +2059,11 @@
               "type": "string",
               "description": "Certificate mode, e.g. 'per_host', 'self_signed' (optional)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "proxy_listener_remove": {
@@ -1825,6 +2083,11 @@
               "type": "string",
               "description": "Listener interface to remove, e.g. '127.0.0.1:8081'"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "match_replace_add": {
@@ -1878,6 +2141,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "match_replace_list": {
@@ -1887,7 +2155,13 @@
             "do": "config.match_replace_list"
           },
           "description": "List all match-and-replace rules configured in Burp Suite's proxy. Returns each rule's type, match pattern, replacement, comment, and enabled status along with its index for removal. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "match_replace_remove": {
           "params": [
@@ -1907,6 +2181,11 @@
               "minimum": 0,
               "description": "Zero-based index of the rule to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "upstream_proxy_set": {
@@ -1960,6 +2239,11 @@
               "type": "string",
               "description": "Destination host filter pattern (default '*')"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "intruder_payload_processor_register": {
@@ -2016,6 +2300,11 @@
               "type": "string",
               "description": "Replacement string, for regex_replace type"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         }
       },
@@ -2439,6 +2728,11 @@
               "type": "string",
               "description": "How to fix the issue"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "bcheck_import": {
@@ -2463,6 +2757,11 @@
               "type": "boolean",
               "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "bcheck_list": {
@@ -2472,7 +2771,13 @@
             "do": "custom_check.bcheck_list"
           },
           "description": "List every BCheck loaded in Burp (Raijin's and the user's), with Burp's id (burp-<n>, valid until Burp restarts): name, file, loaded, whether Raijin deployed it, and a preview of the script. On a Burp build without a name map (burp.internals) only the BChecks Raijin deployed are listed.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "bcheck_remove": {
           "params": [
@@ -2490,6 +2795,11 @@
               "type": "string",
               "description": "ID of the check to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "bcheck_templates": {
@@ -2499,7 +2809,13 @@
             "do": "custom_check.bcheck_templates"
           },
           "description": "Get all BCheck templates with full examples, DSL reference, and usage guidance. Returns 7 templates covering all BCheck types: passive_response, passive_request, insertion_point, host_level, path_level, collaborator, and multi_step. Each template includes a complete working example, use cases, and descriptions. Also returns a comprehensive DSL reference covering metadata fields, scope keywords, request operations, conditions, strings and escaping, variables, and reporting options. Call this BEFORE writing a BCheck script by hand. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "bcheck_dry_run": {
           "params": [
@@ -2597,6 +2913,11 @@
               "maximum": 200,
               "description": "How many matches to list in full (default 20)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "scancheck_create_passive": {
@@ -2721,6 +3042,11 @@
               "type": "string",
               "description": "How to fix the issue"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "scancheck_create_active": {
@@ -2878,6 +3204,11 @@
               "type": "string",
               "description": "How to fix the issue"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "scancheck_list": {
@@ -2887,7 +3218,13 @@
             "do": "custom_check.scancheck_list"
           },
           "description": "List all custom scan checks deployed via MCP, including those registered with scanner.register_check. Returns the count and details of each deployed check: its ID, name, mode (passive/active/both), issue name, severity, confidence and deployment timestamp. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "scancheck_remove": {
           "params": [
@@ -2905,6 +3242,11 @@
               "type": "string",
               "description": "Scan check ID (or name) to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "scancheck_templates": {
@@ -2914,7 +3256,13 @@
             "do": "custom_check.scancheck_templates"
           },
           "description": "Get Script-mode scan check templates, examples, and full condition reference. Returns passive and active check templates with realistic examples (sensitive data exposure, missing security headers, error disclosure, SQL injection, SSTI, reflected XSS), plus a complete reference of condition locations, types, match modes, active step fields and how the baseline comparison works. Call this BEFORE creating Script-mode checks to understand the capabilities and correct parameter structure. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "scancheck_dry_run": {
           "params": [
@@ -3074,6 +3422,11 @@
               "maximum": 200,
               "description": "How many matches to list in full (default 20)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         }
       },
@@ -3148,6 +3501,11 @@
                 "type": "string"
               }
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "unsubscribe": {
@@ -3166,6 +3524,11 @@
               "type": "string",
               "description": "Subscription ID returned by events.subscribe"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "get": {
@@ -3200,6 +3563,11 @@
               "type": "boolean",
               "description": "Include each tool call's result summary (default false: only is_error and its size in bytes)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "get_by_type": {
@@ -3236,6 +3604,11 @@
               "minimum": 0,
               "description": "Maximum events to return (default 20)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "clear": {
@@ -3245,7 +3618,12 @@
             "do": "events.clear"
           },
           "description": "Clear all buffered events and drop every subscription opened with events.subscribe. Burp-side listeners (the dashboard live feed, the Raijin tab) keep running. Irreversible. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -3417,6 +3795,11 @@
               "type": "string",
               "description": "Raw HTTP response evidence (the proof response). Optional."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "list": {
@@ -3445,6 +3828,12 @@
               "type": "string",
               "description": "Filter by type"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "remove": {
@@ -3463,6 +3852,11 @@
               "type": "string",
               "description": "Finding id to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -3669,7 +4063,7 @@
     },
     {
       "name": "http_race",
-      "description": "Race condition tester (TOCTOU, double-spend, limit bypass): releases N requests at once behind a real synchronisation barrier, then clusters the responses.\n\nsync:\n- \"single_packet\" (default): the HTTP/2 single-packet attack through Burp's synchronised parallel sender (the engine behind Repeater's \"send group in parallel\" and Turbo's gated Engine.BURP2): the final frames of every request leave in one TCP packet, so network jitter cannot separate them. Needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN forces it without ALPN). Exchanges go through Burp (site map, session rules).\n- \"last_byte\": HTTP/1.1 last-byte synchronisation on Raijin's own connections: each request on its own connection, written except its final byte; once every connection is primed (the barrier) the final bytes go out back to back. Reports per request ttfb_ms/ttlb_ms from its release and the release spread. Bypasses Burp (no session rules, not in the site map); sni sets the TLS server name. At most 256 connections. Chosen by default when http_mode is HTTP_1.\n\nUse the FUZZ keyword with 'payloads' for one request per payload (payloads wins over 'count'); Content-Length is recomputed after substitution in the bytes sent (auto_fix_content_length=false sends it as written); a request goes out as ISO-8859-1, or as UTF-8 when it holds a char above U+00FF. timeout_ms bounds the whole batch.\n\nanalysis: responses clustered by status code and body similarity (cluster_similarity %, default 90) with timing outliers. race_condition_likely is true when identical requests were answered in more than one way; with payloads compare the clusters with the payloads instead. An equivalent set of responses does not rule a race out: check the application state too. Out-of-range numbers are clamped and reported in notes.\n\nScope: checked against Burp's target scope per the operator's mcp_scope_mode: warn (default) sends and adds scope_warning; enforce refuses (out_of_scope=true, nothing sent); off skips the check.",
+      "description": "Race condition tester (TOCTOU, double-spend, limit bypass): releases N requests at once behind a real synchronisation barrier, then clusters the responses.\n\nsync:\n- \"single_packet\" (default with TLS): the HTTP/2 single-packet attack through Burp's synchronised parallel sender (the engine behind Repeater's \"send group in parallel\" and Turbo's gated Engine.BURP2): the final frames of every request leave in one TCP packet, so network jitter cannot separate them. Needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN forces it without ALPN). Exchanges go through Burp (site map, session rules).\n- \"last_byte\": HTTP/1.1 last-byte synchronisation on Raijin's own connections: each request on its own connection, written except its final byte; once every connection is primed (the barrier) the final bytes go out back to back. Reports per request ttfb_ms/ttlb_ms from its release and the release spread. Bypasses Burp (no session rules, not in the site map); sni sets the TLS server name. At most 256 connections. Chosen by default when http_mode is HTTP_1, or when use_tls is false and http_mode is not given (Burp does not speak HTTP/2 without TLS).\n\nUse the FUZZ keyword with 'payloads' for one request per payload (payloads wins over 'count'); Content-Length is recomputed after substitution in the bytes sent (auto_fix_content_length=false sends it as written); a request goes out as ISO-8859-1, or as UTF-8 when it holds a char above U+00FF. timeout_ms bounds the whole batch.\n\nanalysis: responses clustered by status code and body similarity (cluster_similarity %, default 90) with timing outliers. race_condition_likely is true when identical requests were answered in more than one way; with payloads compare the clusters with the payloads instead. An equivalent set of responses does not rule a race out: check the application state too. Out-of-range numbers are clamped and reported in notes.\n\nScope: checked against Burp's target scope per the operator's mcp_scope_mode: warn (default) sends and adds scope_warning; enforce refuses (out_of_scope=true, nothing sent); off skips the check.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3720,7 +4114,7 @@
               "single_packet",
               "last_byte"
             ],
-            "description": "Synchronisation: single_packet (HTTP/2, default) or last_byte (HTTP/1.1)"
+            "description": "Synchronisation: single_packet (HTTP/2; default with TLS) or last_byte (HTTP/1.1; default for HTTP_1 or without TLS)"
           },
           "http_mode": {
             "type": "string",
@@ -4089,6 +4483,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "traffic_rule_list": {
@@ -4098,7 +4497,13 @@
             "do": "http_rule.traffic_rule_list"
           },
           "description": "List all registered global HTTP traffic modification rules.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "traffic_rule_remove": {
           "params": [
@@ -4116,6 +4521,11 @@
               "type": "string",
               "description": "The rule ID to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "token_rule_create": {
@@ -4222,6 +4632,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "token_rule_list": {
@@ -4231,7 +4646,13 @@
             "do": "http_rule.token_rule_list"
           },
           "description": "List session handling rules: extraction (header/body, regex, JSONPath, XPath) and injection (target, name, template, inject_if_missing) settings, enabled flag and the last extracted value.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "token_rule_remove": {
           "params": [
@@ -4249,6 +4670,11 @@
               "type": "string",
               "description": "The name of the rule to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "macro_set": {
@@ -4379,6 +4805,11 @@
               "type": "boolean",
               "description": "false keeps the macro stored but inactive: no automatic runs, no cookie updates (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "macro_list": {
@@ -4388,7 +4819,13 @@
             "do": "http_rule.macro_list"
           },
           "description": "List login macros with their settings and state: runs, last run time and result, consecutive failures, suspension, retries and the names of the cookies they learned.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "macro_remove": {
           "params": [
@@ -4406,6 +4843,11 @@
               "type": "string",
               "description": "The macro to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "macro_run": {
@@ -4424,6 +4866,11 @@
               "type": "string",
               "description": "The macro to run"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         }
       },
@@ -4969,6 +5416,12 @@
               "type": "string",
               "description": "Optional domain substring filter"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "cookie_jar_set": {
@@ -5012,6 +5465,11 @@
               "type": "string",
               "description": "Optional cookie expiration, ISO-8601 date-time with offset (e.g. 2027-01-01T00:00:00Z)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "cookie_jar_edit": {
@@ -5079,6 +5537,11 @@
               "type": "boolean",
               "description": "HttpOnly flag"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "cookie_jar_delete": {
@@ -5110,6 +5573,11 @@
               "type": "string",
               "description": "Cookie path (default /)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "cookie_jar_clear": {
@@ -5126,6 +5594,11 @@
               "type": "string",
               "description": "Only remove cookies of this domain (exact, any case)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "pipeline_connections": {
@@ -5155,6 +5628,12 @@
               "type": "boolean",
               "description": "Also close connections a running call is using; that call then fails (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -5226,6 +5705,11 @@
               "type": "string",
               "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "set_severity": {
@@ -5257,6 +5741,11 @@
               ],
               "description": "New severity"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "set_confidence": {
@@ -5287,6 +5776,11 @@
               ],
               "description": "New confidence"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "mark_false_positive": {
@@ -5305,6 +5799,11 @@
               "type": "string",
               "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         }
       },
@@ -5506,6 +6005,11 @@
               ],
               "description": "'output' for normal output or 'error' for error stream, default 'output'; any other level goes to output"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "event": {
@@ -5536,6 +6040,11 @@
               ],
               "description": "One of 'debug', 'info', 'error', 'critical', default 'info'"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         }
       },
@@ -5700,6 +6209,11 @@
               "type": "boolean",
               "description": "Whether to use HTTPS, default false"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "get_items": {
@@ -5739,6 +6253,12 @@
               "minimum": 0,
               "description": "Truncate request/response text at N characters; 0 keeps the default (200000)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "annotate": {
@@ -5780,6 +6300,11 @@
               ],
               "description": "Highlight color; NONE clears it"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "set_status": {
@@ -5813,6 +6338,11 @@
               ],
               "description": "New status"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "delete": {
@@ -5837,6 +6367,11 @@
               },
               "description": "Organizer item ids from organizer.get_items"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -5904,6 +6439,11 @@
               "type": "string",
               "description": "The value to store"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "get": {
@@ -5922,6 +6462,12 @@
               "type": "string",
               "description": "The storage key to look up"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "delete": {
@@ -5940,6 +6486,11 @@
               "type": "string",
               "description": "The storage key to delete"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "list": {
@@ -5949,7 +6500,13 @@
             "do": "persistence.list"
           },
           "description": "List all key-value pairs stored in Burp Suite's extension persistence store. Returns the count and an array of all entries with their keys and values. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "preference_store": {
           "params": [
@@ -5975,6 +6532,11 @@
               "type": "string",
               "description": "The value to store"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "preference_get": {
@@ -5994,6 +6556,12 @@
               "type": "string",
               "description": "The preference key to look up"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "preference_delete": {
@@ -6012,6 +6580,11 @@
               "type": "string",
               "description": "The preference key to delete"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -6427,6 +7000,11 @@
               "type": "string",
               "description": "Target URL"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "cache": {
@@ -6486,6 +7064,11 @@
               "maximum": 1000,
               "description": "Request budget (default 150)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "graphql": {
@@ -6629,6 +7212,11 @@
               "maximum": 30000,
               "description": "subscription_probe: how long to wait for each server message, in milliseconds (default 3000)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "injection": {
@@ -6731,6 +7319,11 @@
               "maximum": 3600,
               "description": "No new probe starts after this long; unfinished classes are reported (10-3600, default 300)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "access_control": {
@@ -6782,6 +7375,11 @@
               "type": "string",
               "description": "Optional regex (case-insensitive): a response whose body matches is treated as denied whatever its status"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "idor": {
@@ -6881,6 +7479,11 @@
               "maximum": 25,
               "description": "Optional neighbour/transform replay count (0=off); a larger value is clamped to 25 and reported as enumerate_clamped_to"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "jwt": {
@@ -7018,6 +7621,11 @@
               "type": "object",
               "description": "Claims to override when forging or signing, e.g. {\"sub\":\"admin\"}. Written into the payload in place; every copy of a repeated claim gets the value. Needs a JSON object payload"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         }
       },
@@ -7130,7 +7738,7 @@
           "count": {
             "type": "integer",
             "minimum": 0,
-            "description": "Maximum number of entries to return (default 20; above 1000 is served as 1000 with a note; 0 returns only total_filtered)"
+            "description": "Maximum number of entries to return (default 20; above 1000 is served as 1000 and reported as count_clamped_to; 0 returns only total_filtered)"
           },
           "host": {
             "type": "string",
@@ -7237,6 +7845,11 @@
                 "type": "integer"
               }
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "clear": {
@@ -7246,7 +7859,12 @@
             "do": "proxy_history_edit.clear"
           },
           "description": "Clear the whole Proxy HTTP history, as Burp's Clear history does (Burp internals). Returns how many items were cleared.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -7282,7 +7900,7 @@
           "max_results": {
             "type": "integer",
             "minimum": 0,
-            "description": "Maximum number of results (default 100; above 1000 is served as 1000 with a note)"
+            "description": "Maximum number of results (default 100; above 1000 is served as 1000 and reported as max_results_clamped_to)"
           },
           "in_scope_only": {
             "type": "boolean",
@@ -7372,12 +7990,12 @@
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
-            "description": "Seconds one message is held without a decision before it is forwarded unchanged (default 60, 1-600; other values are clamped with a note) [actions: hold]"
+            "description": "Seconds one message is held without a decision before it is forwarded unchanged (default 60, 1-600; other values are clamped and reported as timeout_seconds_clamped_to) [actions: hold]"
           },
           "max_held": {
             "type": "integer",
             "minimum": 1,
-            "description": "Most messages held at once; more pass straight through (default 20, 1-200; other values are clamped with a note) [actions: hold]"
+            "description": "Most messages held at once; more pass straight through (default 20, 1-200; other values are clamped and reported as max_held_clamped_to) [actions: hold]"
           },
           "max_messages": {
             "type": "integer",
@@ -7458,7 +8076,12 @@
             "do": "proxy_intercept.enable"
           },
           "description": "Turn on Burp's own proxy interception: the Intercept tab holds each message for a person at Burp to review. To hold messages for yourself instead, use action 'hold'.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+          }
         },
         "disable": {
           "params": [],
@@ -7467,7 +8090,12 @@
             "do": "proxy_intercept.disable"
           },
           "description": "Turn off Burp's own proxy interception: messages pass through Burp's Intercept tab without being held. Raijin's hold queue is separate (action 'release').",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+          }
         },
         "status": {
           "params": [],
@@ -7476,7 +8104,13 @@
             "do": "proxy_intercept.status"
           },
           "description": "Get the proxy interception state: Burp's own Intercept switch, and Raijin's hold queue (armed, filters, held count, totals).",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "hold": {
           "params": [
@@ -7493,7 +8127,7 @@
           "example": {
             "do": "proxy_intercept.hold"
           },
-          "description": "Hold proxied requests and/or responses that match the filters until you forward, edit or drop them (Raijin's own queue; Burp's Intercept tab is separate). Messages are held just before they are sent, after Burp's Intercept tab and the proxy rules, so what you see and edit is what goes on the wire. A held message nobody decides on within timeout_seconds is forwarded unchanged, and after 3 such timeouts in a row holding stops by itself, so traffic is never stuck. Call again to change the filters; action 'release' stops holding.",
+          "description": "Hold proxied requests and/or responses that match the filters until you forward, edit or drop them (Raijin's own queue; Burp's Intercept tab is separate). Messages are held as Burp receives them, after the proxy rules and before Burp's Intercept tab; forward sends your edit on, drop stops the message in Burp. A held message nobody decides on within timeout_seconds is forwarded unchanged, and after 3 such timeouts in a row holding stops by itself, so traffic is never stuck. Call again to change the filters; action 'release' stops holding.",
           "properties": {
             "target": {
               "type": "string",
@@ -7523,18 +8157,23 @@
             "timeout_seconds": {
               "type": "integer",
               "minimum": 1,
-              "description": "Seconds one message is held without a decision before it is forwarded unchanged (default 60, 1-600; other values are clamped with a note)"
+              "description": "Seconds one message is held without a decision before it is forwarded unchanged (default 60, 1-600; other values are clamped and reported as timeout_seconds_clamped_to)"
             },
             "max_held": {
               "type": "integer",
               "minimum": 1,
-              "description": "Most messages held at once; more pass straight through (default 20, 1-200; other values are clamped with a note)"
+              "description": "Most messages held at once; more pass straight through (default 20, 1-200; other values are clamped and reported as max_held_clamped_to)"
             },
             "max_messages": {
               "type": "integer",
               "minimum": 1,
               "description": "Stop holding after this many messages (default: no limit)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "list_held": {
@@ -7563,6 +8202,12 @@
               "minimum": 1,
               "description": "Body characters returned per message (default 20000); the request or status line and headers are always complete"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "forward": {
@@ -7630,6 +8275,11 @@
               "type": "string",
               "description": "Body to send instead"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "drop": {
@@ -7652,6 +8302,11 @@
               "type": "boolean",
               "description": "Drop every held message (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         },
         "release": {
@@ -7661,7 +8316,12 @@
             "do": "proxy_intercept.release"
           },
           "description": "Stop holding and forward every held message unchanged.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -7930,6 +8590,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "set_response_rule": {
@@ -8050,6 +8715,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "list": {
@@ -8070,6 +8740,12 @@
               ],
               "description": "Filter by rule type ('request' or 'response')"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "remove": {
@@ -8088,6 +8764,11 @@
               "type": "string",
               "description": "ID of the rule to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -8243,6 +8924,11 @@
               },
               "description": "Candidate paths (with or without leading /)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "param_mine": {
@@ -8354,6 +9040,11 @@
               "maximum": 5000,
               "description": "Request budget for the run (default 500); when reached the result says where to continue"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "fingerprint": {
@@ -8373,6 +9064,11 @@
               "type": "string",
               "description": "Target URL"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         }
       },
@@ -8645,6 +9341,11 @@
               "type": "boolean",
               "description": "Restrict crawl to in-scope URLs (enforced by filtering seeds before crawling)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "start_audit": {
@@ -8705,6 +9406,11 @@
               "type": "string",
               "description": "Value of that header. For Cookie, name=value pairs separated by ';': each replaces that cookie and the rest of the request's Cookie header stays"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "get_all_issues": {
@@ -8748,6 +9454,12 @@
               "minimum": 1,
               "description": "Maximum number of issues to return (default: all); a value below 1 is clamped to 1 and reported as max_results_clamped_to"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "generate_report": {
@@ -8796,6 +9508,11 @@
               },
               "description": "Severities to include (default: all)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "create_issue": {
@@ -8866,6 +9583,11 @@
               "type": "string",
               "description": "Associated HTTP response as plain text (base64 also accepted). Must be paired with 'request' to attach evidence."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "import_bcheck": {
@@ -8890,6 +9612,11 @@
               "type": "boolean",
               "description": "Read by the raijin CLI gateway: false skips its BCheck check (bcheck_validate) and imports the script as written. The extension ignores it."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "register_check": {
@@ -8986,6 +9713,11 @@
               "type": "string",
               "description": "Alias for active_response_match"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "unregister_check": {
@@ -9005,6 +9737,11 @@
               "type": "string",
               "description": "Name of the scan check to remove (as used when registering)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         }
       },
@@ -9083,6 +9820,12 @@
               "type": "string",
               "description": "Scanner task ID"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "list": {
@@ -9099,6 +9842,12 @@
               "type": "string",
               "description": "Keep tasks whose status message (Raijin's tasks) or state (other Dashboard tasks) contains this text (case-insensitive)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "pause": {
@@ -9117,6 +9866,11 @@
               "type": "string",
               "description": "Raijin crawl id or burp-<n>"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "resume": {
@@ -9135,6 +9889,11 @@
               "type": "string",
               "description": "Raijin crawl id or burp-<n>"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "cancel": {
@@ -9153,6 +9912,11 @@
               "type": "string",
               "description": "Raijin crawl id or burp-<n>"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "delete": {
@@ -9171,6 +9935,11 @@
               "type": "string",
               "description": "Scanner task ID"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "add_request": {
@@ -9216,6 +9985,11 @@
               "type": "boolean",
               "description": "Use TLS for the request"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "issues": {
@@ -9234,6 +10008,12 @@
               "type": "string",
               "description": "Audit task ID"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -9302,6 +10082,12 @@
               "type": "string",
               "description": "Full URL to check against scope"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "include": {
@@ -9321,6 +10107,11 @@
               "type": "string",
               "description": "URL to include in scope"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "exclude": {
@@ -9340,6 +10131,11 @@
               "type": "string",
               "description": "URL to exclude from scope"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "get_config": {
@@ -9349,7 +10145,13 @@
             "do": "scope.get_config"
           },
           "description": "Retrieve the current Burp Suite target scope configuration. Returns the scope include and exclude rules as configured in the Target > Scope settings. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "list": {
           "params": [],
@@ -9358,7 +10160,13 @@
             "do": "scope.list"
           },
           "description": "Lists Burp Suite's target scope include/exclude rules individually, with the index each needs for scope.remove. scope.get_config returns the same data as one opaque exported JSON blob; this is the per-rule, indexed view.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "remove": {
           "params": [
@@ -9389,6 +10197,11 @@
               "minimum": 0,
               "description": "Index of the rule to remove, from scope.list"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -9508,6 +10321,11 @@
               "type": "string",
               "description": "Optional name for the Repeater tab"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "intruder": {
@@ -9554,6 +10372,11 @@
               "type": "string",
               "description": "Optional Intruder tab name"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "intruder_positions": {
@@ -9621,6 +10444,11 @@
               "type": "string",
               "description": "Optional Intruder tab name"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "comparer": {
@@ -9646,6 +10474,11 @@
               },
               "description": "Array of strings, each becomes a separate item in the Comparer"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "decoder": {
@@ -9670,6 +10503,11 @@
               },
               "description": "Array of strings, each becomes a separate item in the Decoder"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         }
       },
@@ -9936,6 +10774,12 @@
               "type": "boolean",
               "description": "Exclude entries outside Burp's target scope, default false"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "get_issues": {
@@ -9965,6 +10809,12 @@
               ],
               "description": "Filter by severity"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "add_request": {
@@ -10012,6 +10862,11 @@
               "type": "boolean",
               "description": "Whether to use TLS, default false"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "add_issue": {
@@ -10085,6 +10940,11 @@
               "type": "string",
               "description": "Raw HTTP response demonstrating the issue"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "annotate": {
@@ -10127,6 +10987,11 @@
               ],
               "description": "Highlight color; NONE clears it"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
           }
         },
         "delete": {
@@ -10148,6 +11013,11 @@
               "type": "string",
               "description": "URL prefix, e.g. https://example.com/admin"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -10190,7 +11060,13 @@
             "do": "tabs.repeater_list"
           },
           "description": "List Burp's Repeater tabs in tab order (Burp internals): each tab's position ('tab', from 0) and title. Read only.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "repeater_get": {
           "params": [
@@ -10209,6 +11085,12 @@
               "minimum": 0,
               "description": "Tab position from tabs.repeater_list (0 = first tab)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -10418,6 +11300,12 @@
                 "resources"
               ]
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "list_examples": {
@@ -10427,7 +11315,13 @@
             "do": "turbo_docs.list_examples"
           },
           "description": "List the example Turbo scripts (race conditions, HTTP/2, HTTP/3, desync, rate limits, ...).",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "get_example": {
           "params": [
@@ -10482,6 +11376,12 @@
                 "timingAttackWithState"
               ]
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -10660,6 +11560,11 @@
               "type": "boolean",
               "description": "Normalize mixed \\n and \\r\\n to \\r\\n. Default true."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "stop": {
@@ -10678,6 +11583,11 @@
               "type": "string",
               "description": "Run id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "delete": {
@@ -10696,6 +11606,11 @@
               "type": "string",
               "description": "Run id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "status": {
@@ -10719,6 +11634,12 @@
               "type": "boolean",
               "description": "Long-poll until the run completes (up to 50 s). Default false."
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "results": {
@@ -10772,6 +11693,12 @@
               "type": "integer",
               "description": "Default 0"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "result": {
@@ -10807,6 +11734,12 @@
               "type": "boolean",
               "description": "Export the full exchange to files. Default false."
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "script": {
@@ -10825,6 +11758,12 @@
               "type": "string",
               "description": "Run id"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "search_responses": {
@@ -10860,6 +11799,12 @@
                 "all"
               ]
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "save_to_organizer": {
@@ -10885,6 +11830,11 @@
               "type": "string",
               "description": "JSON array of {\"request_id\": int, \"notes\": string}"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "start_async": {
@@ -10928,6 +11878,11 @@
               "type": "boolean",
               "description": "Normalize mixed \\n and \\r\\n to \\r\\n. Default true."
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "list": {
@@ -10937,7 +11892,13 @@
             "do": "turbo_run.list"
           },
           "description": "List all known Turbo runs (started through tools and from the GUI), newest first, with status/result_count/fails/created_at/source. Use this to recover a run_id you lost track of, e.g. after turbo_run.start's blocking window elapsed, or to find and stop an orphaned run.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         }
       },
       "annotations": {
@@ -11053,6 +12014,12 @@
               "type": "boolean",
               "description": "If true, encodes all characters including unreserved ones (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "url_decode": {
@@ -11072,6 +12039,12 @@
               "type": "string",
               "description": "The URL-encoded string to decode"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "base64_encode": {
@@ -11096,6 +12069,12 @@
               "type": "boolean",
               "description": "If true, uses URL-safe base64 encoding without padding (default false)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "base64_decode": {
@@ -11115,6 +12094,12 @@
               "type": "string",
               "description": "The base64-encoded string to decode"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "html_encode": {
@@ -11134,6 +12119,12 @@
               "type": "string",
               "description": "The string to encode"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "hash": {
@@ -11167,6 +12158,12 @@
               ],
               "description": "Hash algorithm: MD5, SHA_1, SHA_256, SHA_384, SHA_512"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "compress": {
@@ -11197,6 +12194,12 @@
               ],
               "description": "Compression algorithm: GZIP, DEFLATE"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "decompress": {
@@ -11228,6 +12231,12 @@
               ],
               "description": "Compression algorithm: GZIP, DEFLATE, BROTLI"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "random_string": {
@@ -11255,6 +12264,12 @@
               "type": "string",
               "description": "Predefined set (alphanumeric, alpha, numeric, hex, ascii) or custom characters; default alphanumeric"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "random_bytes": {
@@ -11276,6 +12291,12 @@
               "maximum": 10000,
               "description": "Number of bytes to generate"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "jwt_decode": {
@@ -11305,6 +12326,12 @@
               "type": "string",
               "description": "The secret key for HMAC signature verification"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "decode_smart": {
@@ -11331,6 +12358,12 @@
               "maximum": 100,
               "description": "Maximum decoding iterations (default 10)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },
@@ -11407,7 +12440,7 @@
           "max_results": {
             "type": "integer",
             "minimum": 0,
-            "description": "[get_messages] Maximum messages to return (default 100)\n[history_search] Maximum number of results (default 100; above 1000 is served as 1000 with a note)"
+            "description": "[get_messages] Maximum messages to return (default 100)\n[history_search] Maximum number of results (default 100; above 1000 is served as 1000 and reported as max_results_clamped_to)"
           },
           "rule_id": {
             "type": "string",
@@ -11538,7 +12571,7 @@
           "count": {
             "type": "integer",
             "minimum": 0,
-            "description": "Maximum number of entries to return (default 100; above 1000 is served as 1000 with a note) [actions: history]"
+            "description": "Maximum number of entries to return (default 100; above 1000 is served as 1000 and reported as count_clamped_to) [actions: history]"
           },
           "host": {
             "type": "string",
@@ -11583,6 +12616,11 @@
               "type": "string",
               "description": "WebSocket subprotocol to request"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "send_text": {
@@ -11608,6 +12646,11 @@
               "type": "string",
               "description": "The text message to send"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "send_binary": {
@@ -11633,6 +12676,11 @@
               "type": "string",
               "description": "Base64-encoded binary data to send"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "close": {
@@ -11651,6 +12699,11 @@
               "type": "string",
               "description": "The WebSocket connection ID to close"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "list": {
@@ -11660,7 +12713,13 @@
             "do": "websocket.list"
           },
           "description": "List all tracked WebSocket connections, including both programmatically created connections and those intercepted through Burp's proxy. Returns connection summaries with ID, URL, status, and message counts. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "get_messages": {
           "params": [
@@ -11700,6 +12759,11 @@
               "minimum": 0,
               "description": "Maximum messages to return (default 100)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "set_intercept_rule": {
@@ -11778,6 +12842,11 @@
               "type": "boolean",
               "description": "Whether the rule is active (default true)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "wait_message": {
@@ -11832,6 +12901,11 @@
               "minimum": 0,
               "description": "How long to wait (default 10000; clamped to 300000; 0 only checks what is already buffered). Keep it below your client's request timeout, often 60000"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "fuzz": {
@@ -11966,6 +13040,11 @@
               "minimum": 0,
               "description": "Characters kept of each returned frame and echoed payload (default 1000; 0 keeps everything). websocket.get_messages returns the frames in full"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": true
           }
         },
         "list_intercept_rules": {
@@ -11975,7 +13054,13 @@
             "do": "websocket.list_intercept_rules"
           },
           "description": "List the WebSocket intercept rules in the order they are evaluated, each with its match criteria, action and enabled state. No parameters required.",
-          "properties": {}
+          "properties": {},
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+          }
         },
         "remove_intercept_rule": {
           "params": [
@@ -11993,6 +13078,11 @@
               "type": "string",
               "description": "ID of the rule to remove"
             }
+          },
+          "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
           }
         },
         "history": {
@@ -12018,7 +13108,7 @@
             "count": {
               "type": "integer",
               "minimum": 0,
-              "description": "Maximum number of entries to return (default 100; above 1000 is served as 1000 with a note)"
+              "description": "Maximum number of entries to return (default 100; above 1000 is served as 1000 and reported as count_clamped_to)"
             },
             "host": {
               "type": "string",
@@ -12042,6 +13132,12 @@
               "type": "string",
               "description": "Only messages whose upgrade request URL contains this (case-insensitive)"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         },
         "history_search": {
@@ -12078,7 +13174,7 @@
             "max_results": {
               "type": "integer",
               "minimum": 0,
-              "description": "Maximum number of results (default 100; above 1000 is served as 1000 with a note)"
+              "description": "Maximum number of results (default 100; above 1000 is served as 1000 and reported as max_results_clamped_to)"
             },
             "websocket_id": {
               "type": "integer",
@@ -12094,6 +13190,12 @@
               "minimum": 0,
               "description": "Index of the first match to return (default 0); pass the result's next_start_index for the next page"
             }
+          },
+          "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
           }
         }
       },

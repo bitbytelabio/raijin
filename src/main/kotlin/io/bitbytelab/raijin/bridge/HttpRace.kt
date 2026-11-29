@@ -56,6 +56,15 @@ internal class HttpRace(
             fun of(id: String?): Sync? = entries.firstOrNull {
                 it.id.equals(id?.trim(), ignoreCase = true)
             }
+
+            /**
+             * The sync used when none is given: last_byte for [httpMode] HTTP_1, and for a
+             * cleartext target without an [httpMode] (Burp has no HTTP/2 without TLS); else
+             * single_packet.
+             */
+            fun defaultFor(httpMode: String?, useTls: Boolean): Sync =
+                if (httpMode == "HTTP_1" || (httpMode == null && !useTls)) LAST_BYTE
+                else SINGLE_PACKET
         }
     }
 
@@ -222,11 +231,16 @@ internal class HttpRace(
                         }
                         .getOrDefault(false))
         }
-        if (summary.clusterCount == 0 && connected) {
-            notes +=
-                "No request was answered. single_packet needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN " +
-                    "forces it without ALPN); for an HTTP/1.1 target use sync=last_byte."
-        }
+        val unansweredNote =
+            "No request was answered. single_packet needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN " +
+                "forces it without ALPN); for an HTTP/1.1 target use sync=last_byte."
+        if (summary.clusterCount == 0 && connected) notes += unansweredNote
+        val hint =
+            when {
+                !useTls && mode != HttpMode.HTTP_2_IGNORE_ALPN -> CLEARTEXT_H2_HINT
+                connected -> unansweredNote
+                else -> null
+            }
         if (http1Responses > 0) {
             notes +=
                 "$http1Responses response(s) came back over HTTP/1.x, so those requests were not part of a single packet; " +
@@ -235,6 +249,7 @@ internal class HttpRace(
         return noResponse(
             summary,
             results,
+            hint,
             buildJsonObject {
                 put("sync", Sync.SINGLE_PACKET.id)
                 put("http_mode", h2Mode.name)
@@ -362,6 +377,7 @@ internal class HttpRace(
         return noResponse(
             summary,
             entries,
+            null,
             buildJsonObject {
                 put("sync", Sync.LAST_BYTE.id)
                 put("total_requests", sent.size)
@@ -381,18 +397,19 @@ internal class HttpRace(
     /**
      * [body] led by `error` and `code: no_response` when no request of the batch was answered
      * ([results] serialized in request order), so the caller reads the run as failed; else [body].
+     * A non-null [hint] is appended to the error.
      */
     private fun noResponse(
         summary: HttpResponseClusters.Summary,
         results: List<JsonObject>,
+        hint: String?,
         body: JsonObject,
     ): JsonObject {
         if (summary.clusterCount > 0 || results.isEmpty()) return body
         val head = buildJsonObject {
-            put(
-                "error",
-                noResponseError("http_race", "request", results.size, 1, noResponseReason(results)),
-            )
+            val error =
+                noResponseError("http_race", "request", results.size, 1, noResponseReason(results))
+            put("error", if (hint != null) "$error $hint" else error)
             put("code", "no_response")
         }
         return JsonObject(head + body)
@@ -427,6 +444,11 @@ internal class HttpRace(
         const val LAST_BYTE_MAX_MS = 600_000L
 
         private const val CONNECT_TIMEOUT_MS = 10_000L
+
+        /** Appended to a single_packet run's error when the cleartext target answered nothing. */
+        const val CLEARTEXT_H2_HINT =
+            "single_packet sends HTTP/2, and Burp does not negotiate HTTP/2 without TLS: use sync=last_byte " +
+                "(or http_mode HTTP_1) for a cleartext target, or http_mode HTTP_2_IGNORE_ALPN when it takes HTTP/2 prior knowledge."
     }
 }
 

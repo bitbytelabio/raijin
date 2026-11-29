@@ -188,14 +188,7 @@ object ToolDomains {
                                     ),
                                 )
                             }
-                            tool.annotations?.let { a ->
-                                putJsonObject("annotations") {
-                                    a.readOnlyHint?.let { put("readOnlyHint", it) }
-                                    a.destructiveHint?.let { put("destructiveHint", it) }
-                                    a.idempotentHint?.let { put("idempotentHint", it) }
-                                    a.openWorldHint?.let { put("openWorldHint", it) }
-                                }
-                            }
+                            tool.annotations?.let { a -> put("annotations", ToolHints.json(a)) }
                         }
                     }
             }

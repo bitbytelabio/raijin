@@ -346,8 +346,8 @@ Every response is clustered (summary: same status and bodies at least cluster_si
                 """Race condition tester (TOCTOU, double-spend, limit bypass): releases N requests at once behind a real synchronisation barrier, then clusters the responses.
 
 sync:
-- "single_packet" (default): the HTTP/2 single-packet attack through Burp's synchronised parallel sender (the engine behind Repeater's "send group in parallel" and Turbo's gated Engine.BURP2): the final frames of every request leave in one TCP packet, so network jitter cannot separate them. Needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN forces it without ALPN). Exchanges go through Burp (site map, session rules).
-- "last_byte": HTTP/1.1 last-byte synchronisation on Raijin's own connections: each request on its own connection, written except its final byte; once every connection is primed (the barrier) the final bytes go out back to back. Reports per request ttfb_ms/ttlb_ms from its release and the release spread. Bypasses Burp (no session rules, not in the site map); sni sets the TLS server name. At most 256 connections. Chosen by default when http_mode is HTTP_1.
+- "single_packet" (default with TLS): the HTTP/2 single-packet attack through Burp's synchronised parallel sender (the engine behind Repeater's "send group in parallel" and Turbo's gated Engine.BURP2): the final frames of every request leave in one TCP packet, so network jitter cannot separate them. Needs a target that speaks HTTP/2 (http_mode HTTP_2_IGNORE_ALPN forces it without ALPN). Exchanges go through Burp (site map, session rules).
+- "last_byte": HTTP/1.1 last-byte synchronisation on Raijin's own connections: each request on its own connection, written except its final byte; once every connection is primed (the barrier) the final bytes go out back to back. Reports per request ttfb_ms/ttlb_ms from its release and the release spread. Bypasses Burp (no session rules, not in the site map); sni sets the TLS server name. At most 256 connections. Chosen by default when http_mode is HTTP_1, or when use_tls is false and http_mode is not given (Burp does not speak HTTP/2 without TLS).
 
 Use the FUZZ keyword with 'payloads' for one request per payload (payloads wins over 'count'); Content-Length is recomputed after substitution in the bytes sent (auto_fix_content_length=false sends it as written); a request goes out as ISO-8859-1, or as UTF-8 when it holds a char above U+00FF. timeout_ms bounds the whole batch.
 
@@ -392,7 +392,7 @@ analysis: responses clustered by status code and body similarity (cluster_simila
                             enumProperty(
                                 "sync",
                                 HttpRace.Sync.ids,
-                                "Synchronisation: single_packet (HTTP/2, default) or last_byte (HTTP/1.1)",
+                                "Synchronisation: single_packet (HTTP/2; default with TLS) or last_byte (HTTP/1.1; default for HTTP_1 or without TLS)",
                             )
                             enumProperty(
                                 "http_mode",
@@ -440,8 +440,7 @@ analysis: responses clustered by status code and body similarity (cluster_simila
                 val httpMode = args.enum("http_mode", HttpTools.HTTP_MODES)
                 val sync =
                     HttpRace.Sync.of(args.enum("sync", HttpRace.Sync.ids))
-                        ?: if (httpMode == "HTTP_1") HttpRace.Sync.LAST_BYTE
-                        else HttpRace.Sync.SINGLE_PACKET
+                        ?: HttpRace.Sync.defaultFor(httpMode, useTls)
                 if (sync == HttpRace.Sync.SINGLE_PACKET && httpMode == "HTTP_1") {
                     return@addTool toolError(
                         "sync=single_packet is an HTTP/2 technique: http_mode HTTP_1 needs sync=last_byte",

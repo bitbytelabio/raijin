@@ -93,6 +93,8 @@ class BambdaBridge(
      *   token; the set is Burp's and grows with it, so it is not checked against a list here.
      *   [templates] lists the known ones.
      * @param location Where it applies, for a header that has none (default "PROXY_HTTP_HISTORY").
+     * @param validate parse the `source:` block as Java first ([BambdaSyntax]) and import nothing
+     *   when it does not parse; Burp itself does not compile a Bambda at import.
      * @return JSON object confirming the import, with the Bambda's `id`, or reporting an error.
      */
     fun importBambda(
@@ -100,6 +102,7 @@ class BambdaBridge(
         name: String? = null,
         function: String? = null,
         location: String? = null,
+        validate: Boolean = true,
     ): JsonObject {
         val envelope =
             try {
@@ -114,17 +117,30 @@ class BambdaBridge(
                 return buildJsonObject { put("error", e.message ?: "Invalid Bambda header value") }
             }
         val header = header(envelope)
+        var unchecked = false
+        if (validate) {
+            val problems = BambdaSyntax.check(source(envelope))
+            if (problems == null) unchecked = true
+            else if (problems.isNotEmpty()) return syntaxError(problems)
+        }
         return try {
             val result = api.bambda().importBambda(envelope)
-            buildImportResponse(
-                loadedWithErrors = result.status() == BambdaImportResult.Status.LOADED_WITH_ERRORS,
-                errors = result.importErrors(),
-                scriptLength = envelope.length,
-                id = header["id"],
-                name = header["name"],
-                function = header["function"],
-                location = header["location"],
-            )
+            val response =
+                buildImportResponse(
+                    loadedWithErrors =
+                        result.status() == BambdaImportResult.Status.LOADED_WITH_ERRORS,
+                    errors = result.importErrors(),
+                    scriptLength = envelope.length,
+                    id = header["id"],
+                    name = header["name"],
+                    function = header["function"],
+                    location = header["location"],
+                )
+            if (unchecked) {
+                JsonObject(response + ("warning" to JsonPrimitive(NO_COMPILER_WARNING)))
+            } else {
+                response
+            }
         } catch (e: UnsupportedOperationException) {
             buildJsonObject {
                 put("error", "Bambda API is not available in this version of Burp Suite")
@@ -141,6 +157,47 @@ class BambdaBridge(
     companion object {
         private const val DEFAULT_FUNCTION = "VIEW_FILTER"
         private const val DEFAULT_LOCATION = "PROXY_HTTP_HISTORY"
+
+        private const val NO_COMPILER_WARNING =
+            "This Burp runtime has no Java compiler, so the script's syntax was not checked"
+
+        /** The refusal of a script whose source does not parse; nothing was imported. */
+        internal fun syntaxError(problems: List<BambdaSyntax.Problem>): JsonObject =
+            buildJsonObject {
+                val first = problems.first()
+                put(
+                    "error",
+                    "The Bambda source does not parse (line ${first.line}, column ${first.column}: ${first.message}). " +
+                        "Nothing was imported: fix the script, or resend with \"validate\":false to let Burp judge it.",
+                )
+                put("code", "invalid_arguments")
+                put("param", "script")
+                putJsonArray("syntax_errors") {
+                    problems.forEach { p ->
+                        addJsonObject {
+                            put("line", p.line)
+                            put("column", p.column)
+                            put("message", p.message)
+                        }
+                    }
+                }
+            }
+
+        /**
+         * The lambda body of a `.bambda` document: the lines of its `source:` block (those after
+         * the `source:` line, up to the next line that starts at column 0), without their common
+         * indentation. "" when the document has no `source:` line.
+         */
+        internal fun source(document: String): String {
+            val lines = document.lines()
+            val start = lines.indexOfFirst { it.startsWith("source:") }
+            if (start < 0) return ""
+            val block =
+                lines.drop(start + 1).takeWhile {
+                    it.isBlank() || it.startsWith(" ") || it.startsWith("\t")
+                }
+            return block.joinToString("\n").trimIndent()
+        }
 
         /** The header keys of a `.bambda` document. */
         private val HEADER_KEYS = listOf("id", "name", "function", "location", "source")

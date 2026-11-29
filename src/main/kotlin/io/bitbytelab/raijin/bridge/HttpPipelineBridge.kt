@@ -156,7 +156,7 @@ class HttpPipelineBridge(private val api: MontoyaApi) {
         if (httpMode != null && !httpMode.equals("HTTP_1", ignoreCase = true)) {
             return failure(
                 "validate",
-                "http_send_pipeline only supports HTTP_1 in this version. HTTP/2, HTTP/3 and kettled H2 fields are Turbo-only (turbo_start_run with Engine.HTTP2 / Engine.HTTP3 / kettled=True).",
+                "http_send_pipeline only supports HTTP_1 in this version. HTTP/2, HTTP/3 and kettled H2 fields are Turbo-only (turbo_run.start with Engine.HTTP2 / Engine.HTTP3 / kettled=True).",
             )
         }
         if (requests.isEmpty())

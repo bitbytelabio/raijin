@@ -2860,8 +2860,12 @@ impl Core {
         resolve_with_action(catalog, name, arguments).is_some_and(|(tool, action)| {
             !catalog.destructive(&tool, action.as_deref())
                 && catalog.tool(&tool).is_some_and(|spec| {
-                    spec.annotations
-                        .as_ref()
+                    // An action's own annotations, when the catalog has them, else the group's.
+                    action
+                        .as_deref()
+                        .and_then(|a| spec.actions.get(a))
+                        .and_then(|a| a.annotations.as_ref())
+                        .or(spec.annotations.as_ref())
                         .and_then(|a| a.get("readOnlyHint"))
                         .and_then(Value::as_bool)
                         == Some(true)
@@ -3995,6 +3999,9 @@ fn tool_topic(topic: &str, catalog: Option<&Catalog>, live: Option<&[Tool]>) -> 
             let schema = narrowed_action(&view.schema, a);
             if let Some(description) = &a.description {
                 out["description"] = json!(description);
+            }
+            if let Some(annotations) = &a.annotations {
+                out["annotations"] = annotations.clone();
             }
             out["usage"] = json!(super::args::usage(&format!("{name}.{action}"), &schema));
             out["example"] = a.example.clone();
@@ -5227,6 +5234,12 @@ mod tests {
             destructive.retry, None,
             "burp_down is destructive: no ready retry"
         );
+
+        let identity = args_err::<crate::graph::IdentityParams>("graph_identity", json!({}));
+        assert_eq!(
+            (identity.code, identity.param.as_deref()),
+            (Code::MissingParameter, Some("fingerprint"))
+        );
     }
 
     /// Parses `call` (a local tool's `run` call) as that tool's arguments.
@@ -6124,6 +6137,19 @@ mod weak_model {
         let topic = tool_topic("util.hash", Some(&catalog), None).expect("util.hash");
         let usage = topic["usage"].as_str().expect("usage");
         assert!(!usage.contains("GZIP"), "{usage}");
+    }
+
+    #[test]
+    fn an_action_shows_its_own_annotations() {
+        let catalog = catalog();
+        let list = tool_topic("scope.list", Some(&catalog), None).expect("scope.list");
+        assert_eq!(list["annotations"]["readOnlyHint"], json!(true), "{list}");
+        let remove = tool_topic("scope.remove", Some(&catalog), None).expect("scope.remove");
+        assert_eq!(
+            remove["annotations"]["destructiveHint"],
+            json!(true),
+            "{remove}"
+        );
     }
 }
 #[cfg(test)]
