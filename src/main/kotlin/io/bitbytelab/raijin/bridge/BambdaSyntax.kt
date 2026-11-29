@@ -1,6 +1,5 @@
 package io.bitbytelab.raijin.bridge
 
-import com.sun.source.util.JavacTask
 import java.net.URI
 import java.util.Locale
 import javax.tools.Diagnostic
@@ -24,6 +23,7 @@ internal object BambdaSyntax {
 
     private const val MAX_PROBLEMS = 10
     private const val PREFIX = "class RaijinBambda { Object raijinBambda() {\n"
+    private const val JAVAC_TASK = "com.sun.source.util.JavacTask"
 
     /**
      * The syntax errors of [source] as a method body: empty when it parses, null when this runtime
@@ -44,8 +44,11 @@ internal object BambdaSyntax {
             val collector = DiagnosticCollector<JavaFileObject>()
             val task =
                 compiler.getTask(null, null, collector, listOf("-proc:none"), null, listOf(file))
-                    as JavacTask
-            task.parse()
+            // Burp's extension class loader does not see jdk.compiler (com.sun.source.*), so
+            // JavacTask is reached through the loader that defined the compiler.
+            Class.forName(JAVAC_TASK, false, compiler.javaClass.classLoader)
+                .getMethod("parse")
+                .invoke(task)
             collector.diagnostics
                 .asSequence()
                 .filter { it.kind == Diagnostic.Kind.ERROR }

@@ -159,7 +159,7 @@ class BambdaBridge(
         private const val DEFAULT_LOCATION = "PROXY_HTTP_HISTORY"
 
         private const val NO_COMPILER_WARNING =
-            "This Burp runtime has no Java compiler, so the script's syntax was not checked"
+            "The script's syntax was not checked: Raijin could not use this Burp runtime's Java compiler"
 
         /** The refusal of a script whose source does not parse; nothing was imported. */
         internal fun syntaxError(problems: List<BambdaSyntax.Problem>): JsonObject =
