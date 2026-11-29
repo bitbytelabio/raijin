@@ -10,10 +10,12 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::capture::Capture;
-use super::params::Param;
+use super::params::{Param, classify};
 
 const MIN_LEN: usize = 6;
 const MAX_LEN: usize = 512;
+/// Upper bound for values shaped like a JWT or token, which routinely pass `MAX_LEN`.
+const MAX_TOKEN_LEN: usize = 8192;
 const MAX_PRODUCED: usize = 500;
 const MAX_DEPTH: usize = 8;
 const PREVIEW_CHARS: usize = 24;
@@ -39,13 +41,17 @@ fn attrs(tag: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A value worth following: long enough to be specific, short enough to be an id or token.
+/// A value worth following: long enough to be specific, short enough to be an id or token
+/// (JWTs and high-entropy tokens up to `MAX_TOKEN_LEN`).
 fn trackable(value: &str) -> bool {
     let len = value.chars().count();
     if value.bytes().all(|b| b.is_ascii_digit()) {
         return (4..=20).contains(&len);
     }
-    (MIN_LEN..=MAX_LEN).contains(&len)
+    if len > MAX_LEN {
+        return len <= MAX_TOKEN_LEN && matches!(classify(value), "jwt" | "token");
+    }
+    len >= MIN_LEN
 }
 
 pub fn value_hash(value: &str) -> Vec<u8> {
@@ -142,14 +148,15 @@ pub fn record(conn: &Connection, cap: &Capture, obs_id: i64, params: &[Param]) -
         ])?;
     }
     for p in params {
-        if trackable(&p.value) {
+        let value = consumed_value(p);
+        if trackable(value) {
             let location = format!("{}:{}", p.location, p.name);
             insert.execute(params![
-                value_hash(&p.value),
+                value_hash(value),
                 "consumed",
                 obs_id,
                 location,
-                preview(&p.value)
+                preview(value)
             ])?;
         }
     }
@@ -164,6 +171,20 @@ pub fn record(conn: &Connection, cap: &Capture, obs_id: i64, params: &[Param]) -
 
 fn preview(value: &str) -> String {
     value.chars().take(PREVIEW_CHARS).collect()
+}
+
+/// The value a request sends back: an `Authorization` header without its scheme
+/// (`Bearer <jwt>` → `<jwt>`), so it matches the token a response handed out.
+fn consumed_value(p: &Param) -> &str {
+    if p.location == "header"
+        && p.name.eq_ignore_ascii_case("authorization")
+        && let Some((scheme, rest)) = p.value.trim().split_once(' ')
+        && !scheme.is_empty()
+        && scheme.bytes().all(|b| b.is_ascii_alphabetic())
+    {
+        return rest.trim();
+    }
+    p.value.as_str()
 }
 
 /// Request values found again in the response: `(location, name, place)`.
@@ -264,5 +285,35 @@ mod tests {
             reflections(&cap, &params),
             vec![("query", "q".to_owned(), "body")]
         );
+    }
+
+    #[test]
+    fn a_long_jwt_flows_from_login_to_the_bearer_header() {
+        let jwt = format!(
+            "eyJhbGciOiJSUzI1NiJ9.eyJ{}.c2lnbmF0dXJl",
+            "dGVzdA1".repeat(100)
+        );
+        assert!(jwt.len() > MAX_LEN);
+        let body = serde_json::json!({
+            "authentication": {"token": jwt},
+            "text": "lorem ipsum ".repeat(50),
+        })
+        .to_string();
+        let produced = produced(&capture("HTTP/1.1 200 OK\r\n\r\n", &body));
+        assert!(produced.contains(&("json:authentication.token".to_owned(), jwt.clone())));
+        assert!(!produced.iter().any(|(l, _)| l == "json:text"));
+
+        let bearer = Param {
+            location: "header",
+            name: "Authorization".to_owned(),
+            value: format!("Bearer {jwt}"),
+        };
+        assert_eq!(consumed_value(&bearer), jwt);
+        let query = Param {
+            location: "query",
+            name: "q".to_owned(),
+            value: "Bearer xyz123".to_owned(),
+        };
+        assert_eq!(consumed_value(&query), "Bearer xyz123");
     }
 }
