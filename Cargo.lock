@@ -354,7 +354,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bcheck"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "pest",
  "pest_derive",
@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "bproj"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -634,7 +634,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cli"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "agent-browser",
  "anyhow",
@@ -3711,7 +3711,7 @@ dependencies = [
 
 [[package]]
 name = "jsmap"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.22.1",
  "lol_html",

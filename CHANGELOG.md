@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0
 
 ### raijin CLI
 - New endpoint graph per project (`.raijin/graph/<project>.sqlite`), read through nine `graph_*` tools (domain `graph`): `graph_sync`, `graph_summary`, `graph_endpoints`, `graph_node`, `graph_identity`, `graph_fetch`, `graph_secrets`, `graph_flows`, `graph_diff`. It is built live from a running Burp (proxy history, site map, and the other tools' traffic) or offline from the project's `.burp` file and archive. Paths become templates (`/users/{int}`, high-cardinality segments `{var}`, or the template a script declares); each endpoint has methods, params with types, coverage (`discovered`/`requested`/`tested`), statuses per identity (session cookie, JWT subject or Authorization fingerprint, named with `graph_identity`) and the script lines that name it. Scripts are parsed with oxc (new crate `crates/jsmap`): `fetch`, axios (with `baseURL`), XHR, jQuery, HTTP clients, `new URL`/`Request`/`WebSocket`/`EventSource`, navigation and JSX links with their method, headers and body keys, router configs as client routes, GraphQL operations, webpack/Vite/Next.js chunks and source maps (`graph_fetch` requests them, scope-checked). `graph_flows` lists values a response hands out that later requests send back, and reflections; `graph_diff` compares identities or a time window.
