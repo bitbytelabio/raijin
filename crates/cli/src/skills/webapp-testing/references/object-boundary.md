@@ -29,7 +29,7 @@ GraphQL, business logic and races are in `object-boundary-logic.md`.
 |---|---|---|---|
 | A route A uses answers B or nobody | One call, three levels (A = baseline, `none` = control, low = variant): `run {"do":"auth_diff","request":"<A request>","host":"<host>","auth_levels":[{"name":"A","header_name":"Cookie","header_value":"<A cookies>"},{"name":"low","header_name":"Cookie","header_value":"<B cookies>"},{"name":"none"}]}` | The `low` level of that call | `confirmed` when `low` gets A's data or action; `refuted` when `low` is denied like `none`; `inconclusive` when A's level fails |
 
-- **Escalate with**: `run {"do":"recon.js_endpoints"}`, then `run {"do":"probe.access_control","requests":[{"raw_request":"<raw>","host":"<host>"}],"identities":[{"name":"low","header_name":"Cookie","header_value":"<B cookies>"},{"name":"none"}]}`. **Read more**: https://portswigger.net/web-security/access-control
+- **Escalate with**: `run {"do":"graph_diff","mode":"identity","a":"<identity A>","b":"<identity B>"}` and `run {"do":"graph_endpoints","state":"discovered","source":"js"}`, then `run {"do":"probe.access_control","requests":[{"raw_request":"<raw>","host":"<host>"}],"identities":[{"name":"low","header_name":"Cookie","header_value":"<B cookies>"},{"name":"none"}]}`. **Read more**: https://portswigger.net/web-security/access-control
 
 ## Method change and URL-override headers
 **Essence**

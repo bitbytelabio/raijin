@@ -34,10 +34,10 @@ user picks; nothing here is sent before that, except the read-only first calls m
 | A parameter holding a URL or a redirect target | The server fetches it (SSRF) or redirects to it without a strict allow list | `route-parser` | `run {"do":"analyze.extract_params","request":"<raw>"}` |
 | A field the server may fetch, mail or resolve (webhook, avatar or import URL, email address, HTML for a PDF, a Host it puts in links) with nothing visible in the response | The server makes an outbound DNS, HTTP or SMTP request with your value (blind SSRF, XXE, injection, link poisoning); proof is out of band | `route-parser` / `injection` | `run {"do":"collaborator.create_client"}`, then the OAST steps in `SKILL.md` |
 | A stack trace, debug page or version header | The named component and version carry a known weakness worth one check | the class of that weakness | `run {"do":"recon.fingerprint","url":"<url>"}` |
-| Endpoints found only in JavaScript | Routes the UI never calls skip the checks the UI routes have | `object-boundary` | `run {"do":"recon.js_endpoints","host_filter":"<host>"}` |
-| A key, token or password in a response or a script | Not a hypothesis: the leak is the finding | none | `run {"do":"analyze.passive_intel","max_items":200,"host_filter":"<host>"}`, then `findings.add` |
+| Endpoints found only in JavaScript | Routes the UI never calls skip the checks the UI routes have | `object-boundary` | `run {"do":"graph_endpoints","host":"<host>","state":"discovered","source":"js"}` |
+| A key, token or password in a response or a script | Not a hypothesis: the leak is the finding | none | `run {"do":"graph_secrets","host":"<host>"}`, then `findings.add` |
 
-A secret from `analyze.passive_intel` goes straight to
+A secret from `graph_secrets` goes straight to
 `run {"do":"findings.add","type":"<type>","url":"<url>","severity":"high","evidence":"<what you saw>"}` once
 you have looked at it in context (a public test key is not a leak). In `evidence`, give where it was and a
 redacted prefix, never the full value. Never use it against the target.

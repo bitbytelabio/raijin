@@ -69,8 +69,8 @@ Send these read-only calls together as one `run` batch with `"bail":false`; none
 the target:
 - Recent traffic: `run {"do":"proxy_history","count":50,"host":"<host>"}`
 - Errors and refusals: `run {"do":"proxy_history","count":20,"host":"<host>","status_code_range":"400-"}`
-- Secrets and tokens in what was seen: `run {"do":"analyze.passive_intel","max_items":200,"host_filter":"<host>"}`
-- Endpoints named in JavaScript: `run {"do":"recon.js_endpoints"}`
+- Secrets and tokens in what was seen: `run {"do":"graph_secrets","host":"<host>"}`
+- Endpoints named in JavaScript but never requested: `run {"do":"graph_endpoints","host":"<host>","state":"discovered","source":"js"}`
 - When a `ws://` or `wss://` URL showed up: `run {"do":"websocket.history","count":20,"host":"<host>"}`
 
 ## 7. Spot what stands out
@@ -84,7 +84,7 @@ Compare each row with its neighbours rather than reading them one by one.
 | JSON served as `text/html`, or with no content type | the browser may render it as a page |
 | `Age`, `X-Cache`, `CF-Cache-Status`, `Vary` | a cache sits in front: keys and what it stores matter |
 | A missing or loose CSP, no `frame-ancestors` | client-side classes become reachable |
-| A route in `recon.js_endpoints` the UI never called | hidden or role-gated functionality |
+| A route `graph_endpoints` lists as `discovered` from `js` (the UI never called it) | hidden or role-gated functionality |
 | A declared `Content-Length` that does not match the body, or an odd header name | middleware that rewrites responses |
 
 To keep such rows visible in Burp, get the filter format with `run {"do":"bambda.templates"}` and add a

@@ -988,8 +988,8 @@ class HttpBridge(
      * traffic ([HttpGlobalHandler]). Registered once in
      * [io.bitbytelab.raijin.core.RaijinExtension].
      */
-    fun createGlobalHttpHandler(): HttpHandler =
-        HttpGlobalHandler(api, eventBus, stateManager, sessionMacros)
+    fun createGlobalHttpHandler(feed: TrafficFeed): HttpHandler =
+        HttpGlobalHandler(api, eventBus, stateManager, sessionMacros, feed)
 
     /** Shuts down the timeout pool on extension unload. */
     fun shutdown() {

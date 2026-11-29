@@ -119,6 +119,15 @@ internal object ToolExamples {
                     }
                 },
             "proxy_history" to buildJsonObject { put("count", 20) },
+            "traffic_feed" to
+                buildJsonObject {
+                    put("source", "proxy")
+                    put("limit", 50)
+                },
+            "traffic_fetch" to
+                buildJsonObject {
+                    putJsonArray("urls") { add("https://example.com/static/app.js") }
+                },
             "proxy_history_search" to
                 buildJsonObject {
                     put("pattern", "(?i)password")
@@ -228,7 +237,6 @@ internal object ToolExamples {
                     put("pattern", "(?i)api[_-]?key")
                     put("max_results", 20)
                 },
-            "analyze.passive_intel" to buildJsonObject { put("max_items", 200) },
             "analyze.response" to buildJsonObject { put("response", RESPONSE) },
             "analyze.find_reflected" to
                 buildJsonObject {

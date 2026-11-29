@@ -71,7 +71,7 @@ How to run it:
 |---|---|---|---|
 | A wrong-type value leaks a stack trace or version | Baseline: Send as captured. Control: Send with another valid value of the same type | Send with the value's type changed (`abc` for a number) | `confirmed`: the variant shows framework, version or path text absent from both others |
 
-Read what is already captured first: `run {"do":"analyze.passive_intel","max_items":200,"host_filter":"<host>"}` and `run {"do":"analyze.response_body_search","pattern":"(?i)(stack ?trace|traceback|exception in)","max_results":20}`. A secret goes straight to `findings.add` per `evidence.md`.
+Read what is already captured first: `run {"do":"graph_secrets","host":"<host>"}` and `run {"do":"analyze.response_body_search","pattern":"(?i)(stack ?trace|traceback|exception in)","max_results":20}`. A secret goes straight to `findings.add` per `evidence.md`.
 
 **Escalate with**: `run {"do":"recon.fingerprint","url":"<url>"}` to name the stack the leak points at.
 **Read more**: https://portswigger.net/web-security/information-disclosure/exploiting

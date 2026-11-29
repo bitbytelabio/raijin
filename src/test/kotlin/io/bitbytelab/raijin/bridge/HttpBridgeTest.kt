@@ -228,7 +228,8 @@ class HttpBridgeTest {
 
     @Test
     fun `an internal unauthenticated probe leaves without injected credentials or the marker`() {
-        val handler = HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler()
+        val handler =
+            HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler(TrafficFeed())
         val sent =
             handler
                 .handleHttpRequestToBeSent(
@@ -243,7 +244,8 @@ class HttpBridgeTest {
 
     @Test
     fun `ordinary extension traffic still gets traffic and session rules`() {
-        val handler = HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler()
+        val handler =
+            HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler(TrafficFeed())
         val sent =
             handler
                 .handleHttpRequestToBeSent(
@@ -267,7 +269,7 @@ class HttpBridgeTest {
                     ),
                 )
             }
-        val handler = HttpBridge(api, EventBus(), state).createGlobalHttpHandler()
+        val handler = HttpBridge(api, EventBus(), state).createGlobalHttpHandler(TrafficFeed())
         val sent =
             handler
                 .handleHttpRequestToBeSent(request(listOf(marker), ToolType.EXTENSIONS))
@@ -289,7 +291,7 @@ class HttpBridgeTest {
                     ),
                 )
             }
-        val handler = HttpBridge(api, EventBus(), state).createGlobalHttpHandler()
+        val handler = HttpBridge(api, EventBus(), state).createGlobalHttpHandler(TrafficFeed())
         handler.handleHttpRequestToBeSent(request(listOf(marker), ToolType.EXTENSIONS, id = 42))
         val probeResponse =
             handler
@@ -312,7 +314,8 @@ class HttpBridgeTest {
 
     @Test
     fun `the marker never reaches the wire but only exempts extension traffic`() {
-        val handler = HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler()
+        val handler =
+            HttpBridge(api, EventBus(), operatorState()).createGlobalHttpHandler(TrafficFeed())
         val sent =
             handler.handleHttpRequestToBeSent(request(listOf(marker), ToolType.REPEATER)).request()
         assertFalse(sent.hasHeader(BoundedHttp.INTERNAL_BYPASS_HEADER))

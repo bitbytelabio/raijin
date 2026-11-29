@@ -21,11 +21,15 @@ futures.workspace = true
 getrandom.workspace = true
 gix = { workspace = true, features = ["blocking-http-transport-reqwest-rust-tls", "sha1"] }
 glob.workspace = true
+jsmap.workspace = true
+kingfisher-scanner.workspace = true
+memchr.workspace = true
 nix = { workspace = true, features = ["signal", "process", "user", "fs"] }
 playwright-rs.workspace = true
 regex.workspace = true
 regex-syntax.workspace = true
 reqwest = { workspace = true, features = ["json", "rustls"] }
+rusqlite.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io", "schemars", "elicitation"] }
 rustls.workspace = true
 schemars.workspace = true

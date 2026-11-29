@@ -35,7 +35,9 @@
         "organizer",
         "send_to_tool",
         "tabs",
-        "websocket"
+        "websocket",
+        "traffic_feed",
+        "traffic_fetch"
       ]
     },
     {
@@ -53,7 +55,7 @@
     },
     {
       "name": "recon",
-      "description": "Recon (JS endpoints, content discovery, parameter mining, fingerprinting), guided probes (CORS, cache poisoning/deception, GraphQL, injection, access control, IDOR, JWT) and OpenAPI import.",
+      "description": "Recon (content discovery, parameter mining, fingerprinting; endpoints from JS are the CLI's graph_*), guided probes (CORS, cache poisoning/deception, GraphQL, injection, access control, IDOR, JWT) and OpenAPI import.",
       "notes": "Comparing one request across privilege levels is authz.",
       "skill": "recon-probes",
       "tools": [
@@ -207,7 +209,7 @@
     },
     {
       "name": "analyze",
-      "description": "Local analysis of requests, responses and traffic in the running Burp (sends no traffic unless stated).\nCall one action as analyze.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"analyze.request\",\"request\":\"GET /?q=1 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n\"}\n- analyze.request(request*): Parse and analyze a raw HTTP request.\n- analyze.response(response*): Parse and analyze a raw HTTP response.\n- analyze.find_reflected(request*, response*, additional_values): Find reflected parameter values in an HTTP response.\n- analyze.extract_params(request*): Extract all parameters from an HTTP request including URL query params, body params, cookies, headers, JSON body fields (recursively flattened), and XML elem...\n- analyze.insertion_points(request*, host*, port*, use_tls): Identify all potential injection/insertion points in an HTTP request.\n- analyze.diff(item1*, item2*, type*): Compare two HTTP requests or two HTTP responses and identify differences.\n- analyze.response_body_search(pattern*, max_results, in_scope_only): Search response bodies across the proxy history for a regex pattern.\n- analyze.http_keywords(response*, keywords*, case_sensitive): Analyze an HTTP response for keyword occurrences using Burp's built-in keyword analysis engine.\n- analyze.http_variations(responses*): Analyze variations across multiple HTTP responses.\n- analyze.passive_intel(max_items, in_scope_only, categories, host_filter): Scan proxy history for sensitive data: cloud and API keys (AWS, Google, GitHub including fine-grained github_pat_, GitLab glpat-, OpenAI sk-proj-, Anthropic...",
+      "description": "Local analysis of requests, responses and traffic in the running Burp (sends no traffic unless stated).\nCall one action as analyze.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"analyze.request\",\"request\":\"GET /?q=1 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n\"}\n- analyze.request(request*): Parse and analyze a raw HTTP request.\n- analyze.response(response*): Parse and analyze a raw HTTP response.\n- analyze.find_reflected(request*, response*, additional_values): Find reflected parameter values in an HTTP response.\n- analyze.extract_params(request*): Extract all parameters from an HTTP request including URL query params, body params, cookies, headers, JSON body fields (recursively flattened), and XML elem...\n- analyze.insertion_points(request*, host*, port*, use_tls): Identify all potential injection/insertion points in an HTTP request.\n- analyze.diff(item1*, item2*, type*): Compare two HTTP requests or two HTTP responses and identify differences.\n- analyze.response_body_search(pattern*, max_results, in_scope_only): Search response bodies across the proxy history for a regex pattern.\n- analyze.http_keywords(response*, keywords*, case_sensitive): Analyze an HTTP response for keyword occurrences using Burp's built-in keyword analysis engine.\n- analyze.http_variations(responses*): Analyze variations across multiple HTTP responses.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -222,8 +224,7 @@
               "diff",
               "response_body_search",
               "http_keywords",
-              "http_variations",
-              "passive_intel"
+              "http_variations"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
           },
@@ -284,7 +285,7 @@
           },
           "in_scope_only": {
             "type": "boolean",
-            "description": "[response_body_search] Restrict to in-scope URLs (default false)\n[analyze.passive_intel] Only scan in-scope items, default false"
+            "description": "Restrict to in-scope URLs (default false) [actions: response_body_search]"
           },
           "keywords": {
             "type": "array",
@@ -303,23 +304,6 @@
               "type": "string"
             },
             "description": "Array of raw HTTP response strings (at least 2) [actions: http_variations]"
-          },
-          "max_items": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000,
-            "description": "Maximum proxy history items to scan (the most recent ones), default 1000 [actions: analyze.passive_intel]"
-          },
-          "categories": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Optional array of pattern names to check; a partial name selects every pattern containing it (\"aws\" selects aws_access_key and aws_secret_key). The available names are listed in the tool description. [actions: analyze.passive_intel]"
-          },
-          "host_filter": {
-            "type": "string",
-            "description": "Optional regex to filter by host [actions: analyze.passive_intel]"
           }
         },
         "required": [
@@ -586,43 +570,6 @@
                 "type": "string"
               },
               "description": "Array of raw HTTP response strings (at least 2)"
-            }
-          }
-        },
-        "passive_intel": {
-          "params": [
-            "max_items",
-            "in_scope_only",
-            "categories",
-            "host_filter"
-          ],
-          "required": [],
-          "example": {
-            "do": "analyze.passive_intel",
-            "max_items": 200
-          },
-          "description": "Scan proxy history for sensitive data: cloud and API keys (AWS, Google, GitHub including fine-grained github_pat_, GitLab glpat-, OpenAI sk-proj-, Anthropic sk-ant-, Slack, Stripe), JWTs, private keys, internal IPs and URLs, S3/Azure/GCS buckets, source-map URLs, stack traces, SQL errors, server versions and sensitive paths. Zero-effort intelligence gathering from traffic already captured: no request is sent. Binary bodies are skipped and each body is scanned up to 200000 characters. A finding is one distinct value of a category: where it was first seen (url, request or response), how many such places carry it (\"occurrences\") and up to 4 more of them (\"also_seen\"). At most 100 distinct values per category, so a token sent on every page takes one slot; further values are counted in \"omitted\".\n\nParameters: max_items (int, default 1000), in_scope_only (bool, default false), categories (optional array of pattern names; a partial name such as \"aws\" selects every pattern containing it), host_filter (optional regex).\n\nAvailable categories: aws_access_key, aws_secret_key, google_api_key, google_oauth_token, github_token, github_fine_grained_token, gitlab_token, openai_api_key, anthropic_api_key, slack_token, stripe_key, jwt_token, bearer_token, basic_auth, private_key, email_address, ipv4_internal, phone_number, s3_bucket, azure_storage, gcs_bucket, internal_url, graphql_endpoint, api_endpoint, source_map_url, stack_trace, sql_error, server_version, framework_version, php_version, sensitive_path. email_address and phone_number match too much to be useful by default and run only when named in categories.",
-          "properties": {
-            "max_items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100000,
-              "description": "Maximum proxy history items to scan (the most recent ones), default 1000"
-            },
-            "in_scope_only": {
-              "type": "boolean",
-              "description": "Only scan in-scope items, default false"
-            },
-            "categories": {
-              "type": "array",
-              "description": "Optional array of pattern names to check; a partial name selects every pattern containing it (\"aws\" selects aws_access_key and aws_secret_key). The available names are listed in the tool description.",
-              "items": {
-                "type": "string"
-              }
-            },
-            "host_filter": {
-              "type": "string",
-              "description": "Optional regex to filter by host"
             }
           }
         }
@@ -8152,33 +8099,18 @@
     },
     {
       "name": "recon",
-      "description": "Recon: JS endpoints, content discovery, parameter mining, fingerprinting.\nCall one action as recon.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"recon.content_discovery\",\"base_url\":\"https://example.com\",\"paths\":[\"admin\",\"robots.txt\"]}\n- recon.js_endpoints(max_items, host_filter, fetch_source_maps): Harvest endpoint paths and URLs from JavaScript responses already in proxy history (SPAs leak their API surface in JS).\n- recon.content_discovery(base_url*, paths*): Brute-force a wordlist of paths under a base URL and return the ones the target treats differently from paths that do not exist.\n- recon.param_mine(url*, candidates, mode, inject_in, method, wordlist, offset, limit, headers, cookies, body, cache_buster, bucket_size, max_requests): Probe parameter names on a URL for hidden params — IDOR/XSS/SSRF/cache-poisoning often hide there.\n- recon.fingerprint(url*): Fingerprint server/tech/WAF/framework from a single GET (Server, X-Powered-By, Set-Cookie, WAF headers, and body markers).",
+      "description": "Recon: content discovery, parameter mining, fingerprinting.\nCall one action as recon.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"recon.content_discovery\",\"base_url\":\"https://example.com\",\"paths\":[\"admin\",\"robots.txt\"]}\n- recon.content_discovery(base_url*, paths*): Brute-force a wordlist of paths under a base URL and return the ones the target treats differently from paths that do not exist.\n- recon.param_mine(url*, candidates, mode, inject_in, method, wordlist, offset, limit, headers, cookies, body, cache_buster, bucket_size, max_requests): Probe parameter names on a URL for hidden params — IDOR/XSS/SSRF/cache-poisoning often hide there.\n- recon.fingerprint(url*): Fingerprint server/tech/WAF/framework from a single GET (Server, X-Powered-By, Set-Cookie, WAF headers, and body markers).",
       "inputSchema": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
             "enum": [
-              "js_endpoints",
               "content_discovery",
               "param_mine",
               "fingerprint"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
-          },
-          "max_items": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2000,
-            "description": "Max recent history items to scan (default 500); a larger value is clamped to 2000 and reported as max_items_clamped_to [actions: js_endpoints]"
-          },
-          "host_filter": {
-            "type": "string",
-            "description": "Optional host regex filter [actions: js_endpoints]"
-          },
-          "fetch_source_maps": {
-            "type": "boolean",
-            "description": "Request source maps that scripts point to but that are not in history (default false: no traffic is sent) [actions: js_endpoints]"
           },
           "base_url": {
             "type": "string",
@@ -8281,34 +8213,6 @@
       },
       "domain": "recon",
       "actions": {
-        "js_endpoints": {
-          "params": [
-            "max_items",
-            "host_filter",
-            "fetch_source_maps"
-          ],
-          "required": [],
-          "example": {
-            "do": "recon.js_endpoints"
-          },
-          "description": "Harvest endpoint paths and URLs from JavaScript responses already in proxy history (SPAs leak their API surface in JS). Reads .js/.mjs responses: quoted paths, full URLs and template literals (`/users/${id}` comes back as /users/{id}). Also follows source maps: a map already in history (.js.map) is read for its original file names and the endpoints in its embedded sources; maps a script only points to (sourceMappingURL comment, SourceMap header) are listed, and requested when fetch_source_maps=true (scope-checked per mcp_scope_mode). Browse the target first, then run this. Scope: checked against Burp's target scope per the operator's mcp_scope_mode: warn (default) sends and adds scope_warning; enforce refuses (out_of_scope=true, nothing sent); off skips the check.",
-          "properties": {
-            "max_items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 2000,
-              "description": "Max recent history items to scan (default 500); a larger value is clamped to 2000 and reported as max_items_clamped_to"
-            },
-            "host_filter": {
-              "type": "string",
-              "description": "Optional host regex filter"
-            },
-            "fetch_source_maps": {
-              "type": "boolean",
-              "description": "Request source maps that scripts point to but that are not in history (default false: no traffic is sent)"
-            }
-          }
-        },
         "content_discovery": {
           "params": [
             "base_url",
@@ -10313,6 +10217,96 @@
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
+      }
+    },
+    {
+      "name": "traffic_feed",
+      "description": "Raw traffic feed of the CLI's endpoint graph: pages of exchanges (base64 request, response head and analyzable bodies) from proxy history (source proxy, by index), the site map (sitemap, by index) or the other Burp tools' traffic since the extension loaded (live, by seq; epoch changes on every load). Agents read the graph through graph_* instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "proxy",
+              "sitemap"
+            ],
+            "description": "live | proxy | sitemap"
+          },
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Read after this seq (live) or from this index (proxy, sitemap); default 0"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Items per page (default 200)"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1048576,
+            "maximum": 67108864,
+            "description": "Page size in encoded bytes before it stops (default 16777216)"
+          },
+          "bodies": {
+            "type": "string",
+            "enum": [
+              "none",
+              "analyzable",
+              "all"
+            ],
+            "description": "Response bodies sent: none | analyzable (default: scripts, pages, maps, JSON, XML, text) | all"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "domain": "proxy",
+      "example": {
+        "do": "traffic_feed",
+        "source": "proxy",
+        "limit": 50
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "traffic_fetch",
+      "description": "GET each URL through Burp and return every exchange whole (base64), for the CLI's endpoint graph (graph_fetch: chunks and source maps it found). At most 25 URLs per call. Scope: checked against Burp's target scope per the operator's mcp_scope_mode: warn (default) sends and adds scope_warning; enforce refuses (out_of_scope=true, nothing sent); off skips the check.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "URLs to GET; the first 25 are used"
+          }
+        },
+        "required": [
+          "urls"
+        ]
+      },
+      "domain": "proxy",
+      "example": {
+        "do": "traffic_fetch",
+        "urls": [
+          "https://example.com/static/app.js"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -12487,10 +12481,6 @@
       "tool": "organizer",
       "action": "set_status"
     },
-    "passive_intel": {
-      "tool": "analyze",
-      "action": "passive_intel"
-    },
     "persistence_delete": {
       "tool": "persistence",
       "action": "delete"
@@ -12594,10 +12584,6 @@
     "recon_fingerprint": {
       "tool": "recon",
       "action": "fingerprint"
-    },
-    "recon_js_endpoints": {
-      "tool": "recon",
-      "action": "js_endpoints"
     },
     "recon_param_mine": {
       "tool": "recon",

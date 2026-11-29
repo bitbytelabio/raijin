@@ -63,6 +63,8 @@ object ToolDomains {
                     "send_to_tool",
                     "tabs",
                     "websocket",
+                    "traffic_feed",
+                    "traffic_fetch",
                 ),
             ),
             Domain(
@@ -80,7 +82,7 @@ object ToolDomains {
             ),
             Domain(
                 "recon",
-                "Recon (JS endpoints, content discovery, parameter mining, fingerprinting), guided probes (CORS, cache poisoning/deception, GraphQL, injection, access control, IDOR, JWT) and OpenAPI import.",
+                "Recon (content discovery, parameter mining, fingerprinting; endpoints from JS are the CLI's graph_*), guided probes (CORS, cache poisoning/deception, GraphQL, injection, access control, IDOR, JWT) and OpenAPI import.",
                 "Comparing one request across privilege levels is authz.",
                 "recon-probes",
                 listOf("recon", "probe", "api_import_openapi"),

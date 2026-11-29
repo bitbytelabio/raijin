@@ -32,15 +32,23 @@ stands out, so the whole bundled list costs a few hundred requests.
 - `offset`/`limit` page through the list (continue from `next_offset`); `bucket_size` and `max_requests`
   (default 500) bound the run.
 
-## JavaScript endpoints
-`run {"do":"recon.js_endpoints"}`: endpoints from JavaScript already in proxy history (`.js`, `.mjs`, `.cjs`):
-quoted paths, full URLs and template literals (`/users/${id}` comes back as `/users/{id}`). Browse the target
-first.
+## Endpoint graph
+The CLI keeps a graph per project (`.raijin/graph/<project>.sqlite`) of every endpoint seen in traffic or
+named by a script, a page or a source map: templates (`/users/{id}`) with methods, params and their types,
+state (`discovered`, `requested`, `tested`), statuses per identity, and where each script line names it.
+Scripts are parsed, not grepped: `fetch`, axios (with `baseURL`), XHR, jQuery, HTTP clients, `new URL`,
+navigation and JSX links give method, headers and body keys; router configs give client routes; GraphQL
+documents give operations. Every `graph_*` call first syncs new traffic (live from the running Burp, or the
+`.burp` files offline). Browse the target first.
 
-- Source maps are read when they are in history (original file names, endpoints in embedded sources).
-- Maps a script only points to (`sourceMappingURL`, `SourceMap` header) are listed, and requested with
-  `run {"do":"recon.js_endpoints","fetch_source_maps":true}`.
-- `run {"do":"analyze.passive_intel"}` summarises what traffic already revealed.
+- Overview: `run {"do":"graph_summary"}` (hosts, identities, top untested endpoints, pending fetches).
+- Endpoints only JavaScript names: `run {"do":"graph_endpoints","state":"discovered","source":"js"}`;
+  original sources: `"source":"source_map"`; one endpoint whole: `run {"do":"graph_node","id":1}`.
+- Bundles load chunks on demand (webpack, Vite, Next.js) and point to source maps; request them (scope-checked)
+  and analyze them: `run {"do":"graph_fetch"}` (needs the project's Burp running).
+- Secrets: `run {"do":"graph_secrets"}`: credentials by Kingfisher's rules (in scripts only inside strings and
+  comments) and intel (internal URLs, buckets, stack traces); `"min_confidence":"low"` adds the intel rows.
+- Ids a response hands out and later requests send back: `run {"do":"graph_flows","kind":"value"}`.
 
 ## OpenAPI import
 `run {"do":"api_import_openapi","spec_json":"<document>","send_requests":false}` imports an OpenAPI 3.0/3.1

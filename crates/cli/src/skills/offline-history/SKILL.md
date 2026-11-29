@@ -12,7 +12,7 @@ and the scanner issues Burp reported. Live data of a running Burp is `proxy-traf
 
 | Goal | Call |
 |---|---|
-| API map of everything seen | `run {"do":"history_endpoints"}` |
+| API map of everything seen (also scripts and pages) | `run {"do":"graph_endpoints"}` |
 | Filtered exchanges | `run {"do":"history_list","host":"api.example.com","method":"POST","status":[200]}` |
 | Secrets in raw bytes | `run {"do":"history_search","pattern":"(?i)(api[_-]?key|secret|bearer)\\s*[:=]","in":"both"}` |
 | One exchange | `run {"do":"history_show","ref":"day1:42"}` |
@@ -26,8 +26,9 @@ and the scanner issues Burp reported. Live data of a running Burp is `proxy-traf
 - `<project>:i<seq>`: an archived scanner issue.
 
 ## Workflow
-1. API map: `history_endpoints` groups every exchange by host, method and path, with query and body
-   parameter names, statuses and the projects that saw it. Pick targets from it.
+1. API map: `graph_endpoints` reads the project's `.burp` and archive into the endpoint graph (offline when
+   its Burp is down): path templates per host with methods, params, statuses per identity, and the endpoints
+   its scripts and pages name. Pick targets from it; `graph_secrets` lists secrets in the same traffic.
 2. Narrow with `history_list`. Filters: `host`, `url` (substring), `method`, `status` (list), `since`/`until`
    (epoch ms), `mime`, `tool`, `comment`, `highlight`. `source`: `proxy`, `archive`, `issues`, or `all`
    (default: proxy + archive). `"dedupe":true` keeps one row per method + URL + body. Page with

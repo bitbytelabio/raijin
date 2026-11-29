@@ -24,7 +24,6 @@ import io.bitbytelab.raijin.bridge.IntruderBridge
 import io.bitbytelab.raijin.bridge.JwtBridge
 import io.bitbytelab.raijin.bridge.LoggingBridge
 import io.bitbytelab.raijin.bridge.OrganizerBridge
-import io.bitbytelab.raijin.bridge.PassiveIntelBridge
 import io.bitbytelab.raijin.bridge.PersistenceBridge
 import io.bitbytelab.raijin.bridge.ProjectBridge
 import io.bitbytelab.raijin.bridge.ProxyBridge
@@ -34,6 +33,7 @@ import io.bitbytelab.raijin.bridge.ScanCheckBridge
 import io.bitbytelab.raijin.bridge.ScannerBridge
 import io.bitbytelab.raijin.bridge.ScopeBridge
 import io.bitbytelab.raijin.bridge.SitemapBridge
+import io.bitbytelab.raijin.bridge.TrafficFeedBridge
 import io.bitbytelab.raijin.bridge.TurboBridge
 import io.bitbytelab.raijin.bridge.UtilitiesBridge
 import io.bitbytelab.raijin.bridge.WebProbeBridge
@@ -69,22 +69,31 @@ internal class RegisteredTools : AutoCloseable {
     private val state = StateManager()
     private val bridges = bridges(nullMontoyaApi(), eventBus, state)
 
-    val members: Server = mcpServer().also { ToolRegistry.registerMembers(it, bridges, eventBus, state) }
+    val members: Server =
+        mcpServer().also { ToolRegistry.registerMembers(it, bridges, eventBus, state) }
 
-    val published: Server by lazy { mcpServer().also { ToolRegistry.registerAll(it, bridges, eventBus, state) } }
+    val published: Server by lazy {
+        mcpServer().also { ToolRegistry.registerAll(it, bridges, eventBus, state) }
+    }
 
     override fun close() = bridges.shutdown()
 
     private companion object {
 
-        fun mcpServer() = Server(
-            Implementation("raijin-test", "0"),
-            ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
-        )
+        fun mcpServer() =
+            Server(
+                Implementation("raijin-test", "0"),
+                ServerOptions(
+                    ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false)),
+                ),
+            )
 
         /** Montoya API whose every call returns null, `Object`'s own methods aside. */
         fun nullMontoyaApi(): MontoyaApi =
-            Proxy.newProxyInstance(MontoyaApi::class.java.classLoader, arrayOf(MontoyaApi::class.java)) { proxy, method, args ->
+            Proxy.newProxyInstance(
+                MontoyaApi::class.java.classLoader,
+                arrayOf(MontoyaApi::class.java),
+            ) { proxy, method, args ->
                 when (method.name) {
                     "hashCode" -> System.identityHashCode(proxy)
                     "equals" -> proxy === args?.firstOrNull()
@@ -93,13 +102,23 @@ internal class RegisteredTools : AutoCloseable {
                 }
             } as MontoyaApi
 
-        fun bridges(api: MontoyaApi, eventBus: EventBus, state: StateManager): BridgeFactory.Bridges {
+        fun bridges(
+            api: MontoyaApi,
+            eventBus: EventBus,
+            state: StateManager,
+        ): BridgeFactory.Bridges {
             val findings = FindingsBridge(state)
             return BridgeFactory.Bridges(
                 proxy = ProxyBridge(api, eventBus, state, findings, autorizeStore = null),
                 http = HttpBridge(api, eventBus, state),
                 scanner = ScannerBridge(api, eventBus, state),
-                collaborator = CollaboratorBridge(api, eventBus, state, BurpCollaboratorProvider(BurpCollaboratorProvider.State())),
+                collaborator =
+                    CollaboratorBridge(
+                        api,
+                        eventBus,
+                        state,
+                        BurpCollaboratorProvider(BurpCollaboratorProvider.State()),
+                    ),
                 repeater = RepeaterBridge(api),
                 intruder = IntruderBridge(api, state),
                 sitemap = SitemapBridge(api),
@@ -120,7 +139,6 @@ internal class RegisteredTools : AutoCloseable {
                 bcheck = BCheckBridge(api, state),
                 scanCheck = ScanCheckBridge(api, state),
                 apiImport = ApiImportBridge(api, state),
-                passiveIntel = PassiveIntelBridge(api),
                 analysis = AnalysisBridge(api),
                 jwt = JwtBridge(),
                 findings = findings,
@@ -132,6 +150,7 @@ internal class RegisteredTools : AutoCloseable {
                 idorHunt = IdorHuntBridge(api),
                 autorize = AutorizeBridge(state),
                 config = ConfigBridge(api),
+                trafficFeed = TrafficFeedBridge(api),
             )
         }
     }

@@ -11,6 +11,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import java.lang.reflect.Proxy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -23,10 +27,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.lang.reflect.Proxy
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * The recon tool layer: bad arguments come back as `isError` results naming the problem, before
@@ -35,24 +35,34 @@ import kotlin.test.assertTrue
  */
 class ReconToolsTest {
 
-    private val api = Proxy.newProxyInstance(MontoyaApi::class.java.classLoader, arrayOf(MontoyaApi::class.java)) { proxy, method, args ->
-        when (method.name) {
-            "hashCode" -> System.identityHashCode(proxy)
-            "equals" -> proxy === args?.firstOrNull()
-            "toString" -> "MontoyaApi"
-            else -> error("unexpected Burp call MontoyaApi.${method.name}")
-        }
-    } as MontoyaApi
+    private val api =
+        Proxy.newProxyInstance(
+            MontoyaApi::class.java.classLoader,
+            arrayOf(MontoyaApi::class.java),
+        ) { proxy, method, args ->
+            when (method.name) {
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.firstOrNull()
+                "toString" -> "MontoyaApi"
+                else -> error("unexpected Burp call MontoyaApi.${method.name}")
+            }
+        } as MontoyaApi
 
     private val bridge = ReconBridge(api)
 
-    private val server = Server(
-        Implementation("t", "0"),
-        ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false)))
-    ).also { ReconTools.register(it, bridge) }
+    private val server =
+        Server(
+                Implementation("t", "0"),
+                ServerOptions(
+                    ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false)),
+                ),
+            )
+            .also { ReconTools.register(it, bridge) }
 
     private fun call(tool: String, args: JsonObject): CallToolResult = runBlocking {
-        server.tools.getValue(tool).handler(testClientConnection, CallToolRequest(CallToolRequestParams(tool, args)))
+        server.tools
+            .getValue(tool)
+            .handler(testClientConnection, CallToolRequest(CallToolRequestParams(tool, args)))
     }
 
     private fun errorOf(result: CallToolResult): String {
@@ -67,10 +77,13 @@ class ReconToolsTest {
         fragments.forEach { assertTrue(it in message, "$tool: '$it' not in: $message") }
     }
 
-    private fun properties(tool: String): JsonObject = server.tools.getValue(tool).tool.inputSchema.properties!!
+    private fun properties(tool: String): JsonObject =
+        server.tools.getValue(tool).tool.inputSchema.properties!!
 
     private fun enumOf(tool: String, parameter: String): List<String> =
-        properties(tool).getValue(parameter).jsonObject.getValue("enum").jsonArray.map { it.jsonPrimitive.content }
+        properties(tool).getValue(parameter).jsonObject.getValue("enum").jsonArray.map {
+            it.jsonPrimitive.content
+        }
 
     private fun mine(name: String, value: JsonElement): JsonObject = buildJsonObject {
         put("url", "https://t.example/")
@@ -82,63 +95,105 @@ class ReconToolsTest {
     @Test
     fun `closed-value parameters carry their values in the schema`() {
         assertEquals(listOf("reflection", "diff", "both"), enumOf("recon_param_mine", "mode"))
-        assertEquals(listOf("query", "body", "json_body", "cookie", "header"), enumOf("recon_param_mine", "inject_in"))
-        assertEquals(listOf("param-miner-headers", "param-miner-params"), enumOf("recon_param_mine", "wordlist"))
+        assertEquals(
+            listOf("query", "body", "json_body", "cookie", "header"),
+            enumOf("recon_param_mine", "inject_in"),
+        )
+        assertEquals(
+            listOf("param-miner-headers", "param-miner-params"),
+            enumOf("recon_param_mine", "wordlist"),
+        )
     }
 
     @Test
     fun `numeric parameters carry their bounds in the schema`() {
         val mine = properties("recon_param_mine")
-        for ((name, minimum) in listOf("offset" to 0, "limit" to 1, "bucket_size" to 1, "max_requests" to 20)) {
+        for ((name, minimum) in
+            listOf("offset" to 0, "limit" to 1, "bucket_size" to 1, "max_requests" to 20)) {
             val property = mine.getValue(name).jsonObject
             assertEquals("integer", property.getValue("type").jsonPrimitive.content, name)
             assertEquals(minimum, property.getValue("minimum").jsonPrimitive.int, name)
             assertTrue(property.getValue("maximum").jsonPrimitive.int > minimum, name)
         }
-        assertEquals(ReconBridge.MAX_HISTORY_ITEMS, properties("recon_js_endpoints").getValue("max_items").jsonObject.getValue("maximum").jsonPrimitive.int)
     }
 
     @Test
     fun `no parameter is called action, the name tool groups dispatch on`() {
-        for (tool in listOf("recon_js_endpoints", "recon_content_discovery", "recon_param_mine")) {
+        for (tool in listOf("recon_content_discovery", "recon_param_mine")) {
             assertTrue("action" !in properties(tool), tool)
         }
-        assertEquals(setOf("url"), server.tools.getValue("recon_param_mine").tool.inputSchema.required.orEmpty().toSet())
-        assertEquals(setOf("base_url", "paths"), server.tools.getValue("recon_content_discovery").tool.inputSchema.required.orEmpty().toSet())
+        assertEquals(
+            setOf("url"),
+            server.tools.getValue("recon_param_mine").tool.inputSchema.required.orEmpty().toSet(),
+        )
+        assertEquals(
+            setOf("base_url", "paths"),
+            server.tools
+                .getValue("recon_content_discovery")
+                .tool
+                .inputSchema
+                .required
+                .orEmpty()
+                .toSet(),
+        )
     }
 
     @Test
     fun `unknown enum values are rejected with the allowed ones`() {
-        assertRejected("recon_param_mine", mine("mode", json("\"sideways\"")), "'mode'", "sideways", "reflection")
-        assertRejected("recon_param_mine", mine("inject_in", json("\"path\"")), "'inject_in'", "json_body")
-        assertRejected("recon_param_mine", mine("wordlist", json("\"rockyou\"")), "'wordlist'", "param-miner-headers")
+        assertRejected(
+            "recon_param_mine",
+            mine("mode", json("\"sideways\"")),
+            "'mode'",
+            "sideways",
+            "reflection",
+        )
+        assertRejected(
+            "recon_param_mine",
+            mine("inject_in", json("\"path\"")),
+            "'inject_in'",
+            "json_body",
+        )
+        assertRejected(
+            "recon_param_mine",
+            mine("wordlist", json("\"rockyou\"")),
+            "'wordlist'",
+            "param-miner-headers",
+        )
     }
 
     @Test
     fun `out-of-range and non-numeric numbers are rejected`() {
         assertRejected("recon_param_mine", mine("offset", json("-1")), "'offset'", "between 0 and")
-        assertRejected("recon_param_mine", mine("max_requests", json("\"many\"")), "'max_requests'", "integer")
-        assertRejected("recon_param_mine", mine("bucket_size", json("\"big\"")), "'bucket_size'", "integer")
-        assertRejected("recon_js_endpoints", buildJsonObject { put("max_items", "lots") }, "'max_items'", "integer")
+        assertRejected(
+            "recon_param_mine",
+            mine("max_requests", json("\"many\"")),
+            "'max_requests'",
+            "integer",
+        )
+        assertRejected(
+            "recon_param_mine",
+            mine("bucket_size", json("\"big\"")),
+            "'bucket_size'",
+            "integer",
+        )
     }
 
     @Test
     fun `param mining limits out of range are clamped and reported, not refused`() {
-        for ((name, asked, used) in listOf(Triple("limit", 0, 1), Triple("bucket_size", 999, 256), Triple("max_requests", 5, 20))) {
+        for ((name, asked, used) in
+            listOf(
+                Triple("limit", 0, 1),
+                Triple("bucket_size", 999, 256),
+                Triple("max_requests", 5, 20),
+            )) {
             val result = call("recon_param_mine", mine(name, json("$asked")))
-            val body = Json.parseToJsonElement((result.content.first() as TextContent).text).jsonObject
-            assertEquals(used, body.getValue("${name}_clamped_to").jsonPrimitive.int, body.toString())
-        }
-    }
-
-    @Test
-    fun `a max_items outside the cap is clamped and reported, not refused`() {
-        for ((asked, used) in listOf(5000 to ReconBridge.MAX_HISTORY_ITEMS, 0 to 1)) {
-            val result = call("recon_js_endpoints", buildJsonObject { put("max_items", asked) })
-            val body = Json.parseToJsonElement((result.content.first() as TextContent).text).jsonObject
-            // The stand-in fails every Burp call: reaching it means the argument was accepted.
-            assertTrue("unexpected Burp call" in body.getValue("error").jsonPrimitive.content, body.toString())
-            assertEquals(used, body.getValue("max_items_clamped_to").jsonPrimitive.int, body.toString())
+            val body =
+                Json.parseToJsonElement((result.content.first() as TextContent).text).jsonObject
+            assertEquals(
+                used,
+                body.getValue("${name}_clamped_to").jsonPrimitive.int,
+                body.toString(),
+            )
         }
     }
 
@@ -146,7 +201,10 @@ class ReconToolsTest {
     fun `an offset past the end of the candidates tests nothing and says so`() {
         val args = buildJsonObject {
             put("url", "https://t.example/")
-            putJsonArray("candidates") { add("a"); add("b") }
+            putJsonArray("candidates") {
+                add("a")
+                add("b")
+            }
             put("offset", 5)
         }
         val result = call("recon_param_mine", args)
@@ -164,24 +222,51 @@ class ReconToolsTest {
     fun `malformed structured parameters are rejected`() {
         assertRejected("recon_param_mine", mine("headers", json("7")), "'headers'", "object")
         assertRejected("recon_param_mine", mine("cookies", json("7")), "'cookies'")
-        assertRejected("recon_param_mine", mine("cache_buster", json("\"sometimes\"")), "'cache_buster'", "true or false")
-        assertRejected("recon_js_endpoints", buildJsonObject { put("fetch_source_maps", "maybe") }, "'fetch_source_maps'")
-        assertRejected("recon_js_endpoints", buildJsonObject { put("host_filter", "(") }, "host_filter")
+        assertRejected(
+            "recon_param_mine",
+            mine("cache_buster", json("\"sometimes\"")),
+            "'cache_buster'",
+            "true or false",
+        )
     }
 
     @Test
     fun `missing required parameters are named`() {
         assertRejected("recon_param_mine", buildJsonObject { put("mode", "diff") }, "'url'")
-        assertRejected("recon_content_discovery", buildJsonObject { putJsonArray("paths") { add("admin") } }, "'base_url'")
-        assertRejected("recon_content_discovery", buildJsonObject { put("base_url", "https://t.example") }, "'paths'")
-        assertRejected("recon_content_discovery", buildJsonObject { put("base_url", "https://t.example"); putJsonArray("paths") {} }, "'paths'", "at least one")
+        assertRejected(
+            "recon_content_discovery",
+            buildJsonObject { putJsonArray("paths") { add("admin") } },
+            "'base_url'",
+        )
+        assertRejected(
+            "recon_content_discovery",
+            buildJsonObject { put("base_url", "https://t.example") },
+            "'paths'",
+        )
+        assertRejected(
+            "recon_content_discovery",
+            buildJsonObject {
+                put("base_url", "https://t.example")
+                putJsonArray("paths") {}
+            },
+            "'paths'",
+            "at least one",
+        )
     }
 
     @Test
     fun `the bridge validates mode, location and wordlist itself`() {
         fun error(result: JsonObject) = result.getValue("error").jsonPrimitive.content
-        assertTrue("'mode'" in error(bridge.paramMine("https://t.example/", listOf("a"), mode = "nope")))
-        assertTrue("'inject_in'" in error(bridge.paramMine("https://t.example/", listOf("a"), injectIn = "path")))
-        assertTrue("'inject_in'" in error(bridge.paramMine("https://t.example/", listOf("a"), injectIn = " ")))
+        assertTrue(
+            "'mode'" in error(bridge.paramMine("https://t.example/", listOf("a"), mode = "nope")),
+        )
+        assertTrue(
+            "'inject_in'" in
+                error(bridge.paramMine("https://t.example/", listOf("a"), injectIn = "path")),
+        )
+        assertTrue(
+            "'inject_in'" in
+                error(bridge.paramMine("https://t.example/", listOf("a"), injectIn = " ")),
+        )
     }
 }

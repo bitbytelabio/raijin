@@ -137,3 +137,61 @@ pub fn target(raijin_toml: &str) -> Fixture {
     zip.finish().expect("zip");
     Fixture { dir, jar }
 }
+
+/// [`target`] plus project g1 for the endpoint graph: a page loading `/static/app.js`, the script
+/// (a folded fetch, a GitHub token in a string), and `/api/v2/users/1` (200 for session A) and
+/// `/api/v2/users/2` (403 for session B).
+pub fn graph_target() -> Fixture {
+    let fixture = target("");
+    let root = fixture.root();
+    let respond = |status: &str, ct: &str, body: &str| {
+        format!(
+            "HTTP/1.1 {status}\r\nContent-Type: {ct}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+    };
+    let script = "const API=\"/api/v2\";\nconst GH=\"ghp_R5x2kVb8NqLm3Tz9WcYd4Hf7Jp1Gs6Ae0Ku2\";\nexport function save(id, t, name, role) {\n  return fetch(`${API}/users/${id}`, {method:\"POST\", headers:{\"X-Token\":t}, body: JSON.stringify({name, role})});\n}\n";
+    write_project(
+        root,
+        "g1",
+        &[
+            entry(
+                "https://g.test/",
+                "GET / HTTP/1.1\r\nHost: g.test\r\n\r\n",
+                &respond(
+                    "200 OK",
+                    "text/html",
+                    "<html><script src=\"/static/app.js\"></script><a href=\"/about\">a</a></html>",
+                ),
+                T0 + 1000,
+            ),
+            entry(
+                "https://g.test/static/app.js",
+                "GET /static/app.js HTTP/1.1\r\nHost: g.test\r\nReferer: https://g.test/\r\n\r\n",
+                &respond("200 OK", "application/javascript", script),
+                T0 + 2000,
+            ),
+            entry(
+                "https://g.test/api/v2/users/1",
+                "GET /api/v2/users/1 HTTP/1.1\r\nHost: g.test\r\nCookie: session=aaa111\r\n\r\n",
+                &respond(
+                    "200 OK",
+                    "application/json",
+                    "{\"id\":1,\"name\":\"alice\"}",
+                ),
+                T0 + 3000,
+            ),
+            entry(
+                "https://g.test/api/v2/users/2",
+                "GET /api/v2/users/2 HTTP/1.1\r\nHost: g.test\r\nCookie: session=bbb222\r\n\r\n",
+                &respond(
+                    "403 Forbidden",
+                    "application/json",
+                    "{\"error\":\"denied\"}",
+                ),
+                T0 + 4000,
+            ),
+        ],
+    );
+    fixture
+}

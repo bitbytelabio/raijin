@@ -6,6 +6,7 @@ mod burp;
 mod catalog;
 mod config;
 mod data;
+mod graph;
 mod history;
 mod init;
 mod jar;
@@ -144,13 +145,6 @@ enum HistoryCommand {
     Search {
         #[command(flatten)]
         params: history::search::SearchParams,
-        #[command(flatten)]
-        output: Output,
-    },
-    /// API map: host + method + path groups with parameters and statuses.
-    Endpoints {
-        #[command(flatten)]
-        params: history::endpoints::EndpointsParams,
         #[command(flatten)]
         output: Output,
     },
@@ -445,18 +439,6 @@ async fn history_command(command: HistoryCommand) -> Result<()> {
             )?;
             emit(&mut out, output.resolve(), &value, "hits", search_line)?;
         }
-        HistoryCommand::Endpoints { params, output } => {
-            let value = serde_json::to_value(
-                blocking(move || history::endpoints::run(&target, &params)).await?,
-            )?;
-            emit(
-                &mut out,
-                output.resolve(),
-                &value,
-                "endpoints",
-                endpoint_line,
-            )?;
-        }
         HistoryCommand::Diff { params, output } => {
             let value = blocking(move || history::diff::run(&target, &params)).await?;
             match output.resolve() {
@@ -518,28 +500,6 @@ fn search_line(hit: &Value) -> String {
         str_at(hit, "ref"),
         str_at(hit, "where"),
         hit["offset"].as_u64().unwrap_or_default()
-    )
-}
-
-fn endpoint_line(e: &Value) -> String {
-    let join = |k: &str| -> String {
-        let items: Vec<String> = e[k]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
-            .collect();
-        items.join(",")
-    };
-    format!(
-        "{:>5} {:<7} {:<28} {:<40} status={} query={} body={}",
-        e["count"].as_u64().unwrap_or_default(),
-        str_at(e, "method"),
-        str_at(e, "host"),
-        str_at(e, "path"),
-        join("statuses"),
-        join("query_params"),
-        join("body_params")
     )
 }
 

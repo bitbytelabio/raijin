@@ -125,8 +125,8 @@ class SkillToolContractTest {
 }
 
 /**
- * Tools the raijin CLI runs itself (Burp lifecycle, offline history); its own tests check their
- * calls.
+ * Tools the raijin CLI runs itself (Burp lifecycle, offline history, endpoint graph); its own tests
+ * check their calls.
  */
 private val CLI_TOOLS =
     setOf(
@@ -137,7 +137,6 @@ private val CLI_TOOLS =
         "history_list",
         "history_show",
         "history_search",
-        "history_endpoints",
         "history_diff",
         "history_export",
         "data_list",
@@ -148,6 +147,15 @@ private val CLI_TOOLS =
         "data_import",
         "data_update",
         "bcheck_validate",
+        "graph_sync",
+        "graph_summary",
+        "graph_endpoints",
+        "graph_node",
+        "graph_identity",
+        "graph_fetch",
+        "graph_secrets",
+        "graph_flows",
+        "graph_diff",
     )
 
 /**

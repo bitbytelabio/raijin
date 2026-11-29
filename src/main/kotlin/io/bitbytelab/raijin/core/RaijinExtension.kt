@@ -510,6 +510,7 @@ class RaijinExtension : BurpExtension {
             )
 
         // Register global HTTP handler for traffic interception rules
-        api.http().registerHttpHandler(bridges.http.createGlobalHttpHandler())
+        api.http()
+            .registerHttpHandler(bridges.http.createGlobalHttpHandler(bridges.trafficFeed.feed))
     }
 }

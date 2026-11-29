@@ -39,7 +39,6 @@ class BridgeFactory {
         val bcheck: BCheckBridge,
         val scanCheck: ScanCheckBridge,
         val apiImport: ApiImportBridge,
-        val passiveIntel: PassiveIntelBridge,
         val analysis: AnalysisBridge,
         val jwt: JwtBridge,
         val findings: FindingsBridge,
@@ -51,6 +50,7 @@ class BridgeFactory {
         val idorHunt: IdorHuntBridge,
         val autorize: AutorizeBridge,
         val config: ConfigBridge,
+        val trafficFeed: TrafficFeedBridge,
     ) {
         /**
          * Releases thread pools and extension registrations held by bridges on unload. One bridge
@@ -114,7 +114,6 @@ class BridgeFactory {
                 bcheck = BCheckBridge(api, stateManager, internals),
                 scanCheck = ScanCheckBridge(api, stateManager),
                 apiImport = ApiImportBridge(api, stateManager),
-                passiveIntel = PassiveIntelBridge(api),
                 analysis = AnalysisBridge(api),
                 jwt =
                     JwtBridge(
@@ -134,6 +133,7 @@ class BridgeFactory {
                 idorHunt = IdorHuntBridge(api),
                 autorize = AutorizeBridge(stateManager),
                 config = ConfigBridge(api),
+                trafficFeed = TrafficFeedBridge(api),
             )
         }
     }

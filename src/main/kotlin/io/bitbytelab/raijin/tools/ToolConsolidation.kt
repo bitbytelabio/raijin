@@ -61,6 +61,8 @@ object ToolConsolidation {
             "auth_diff",
             "api_import_openapi",
             "jwt_keys",
+            "traffic_feed",
+            "traffic_fetch",
         )
 
     val GROUPS: List<Group> =
@@ -373,7 +375,6 @@ object ToolConsolidation {
                     mapOf(
                         "http_keywords" to "http_analyze_keywords",
                         "http_variations" to "http_analyze_variations",
-                        "passive_intel" to "passive_intel",
                     ),
             ),
             Group(
@@ -391,10 +392,9 @@ object ToolConsolidation {
             ),
             Group(
                 "recon",
-                "Recon: JS endpoints, content discovery, parameter mining, fingerprinting.",
+                "Recon: content discovery, parameter mining, fingerprinting.",
                 prefixed(
                     "recon_",
-                    "recon_js_endpoints",
                     "recon_content_discovery",
                     "recon_param_mine",
                     "recon_fingerprint",

@@ -31,6 +31,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | `send_to_tool` | `repeater`, `intruder`, `intruder_positions`, `comparer`, `decoder` | Hand a request to the Burp UI |
 | `tabs` | `repeater_list`, `repeater_get` | Burp's Repeater tabs and the request in each |
 | `websocket` | `create`, `send_text`, `send_binary`, `close`, `list`, `get_messages`, `set_intercept_rule`, `wait_message`, `fuzz`, `list_intercept_rules`, `remove_intercept_rule`, `history`, `history_search` | WebSockets |
+| `traffic_feed`, `traffic_fetch` | | Raw traffic feed and fetch the CLI's endpoint graph reads; use `graph_*` instead |
 
 ## Scanner (domain `scanner`)
 | Tool | Actions | What it does |
@@ -44,7 +45,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 ## Recon and authorization (domains `recon`, `authz`)
 | Tool | Actions | What it does |
 |---|---|---|
-| `recon` | `js_endpoints`, `content_discovery`, `param_mine`, `fingerprint` | Guided recon |
+| `recon` | `content_discovery`, `param_mine`, `fingerprint` | Guided recon |
 | `probe` | `cors`, `cache`, `graphql`, `injection`, `access_control`, `idor`, `jwt` | Guided probes, one vulnerability class each |
 | `api_import_openapi` | | Turn an OpenAPI/Swagger document into requests |
 | `auth_diff` | | One request compared across identities |
@@ -57,7 +58,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | `collaborator` | `oob` | `create_client`, `restore_client`, `get_secret`, `generate_payload`, `default_payload`, `poll`, `server_info`, `remove_client`, `list_clients` | Out-of-band payloads and polling |
 | `turbo_run` | `turbo` | `start`, `stop`, `delete`, `status`, `results`, `result`, `script`, `search_responses`, `save_to_organizer`, `start_async`, `list` | Python-scripted high-volume or timing-critical runs |
 | `turbo_docs` | `turbo` | `get_docs`, `list_examples`, `get_example` | Turbo documentation and example scripts (bundled: `guide {"topic":"turbo-scripting/docs/<topic>.md"}`) |
-| `analyze` | `analysis` | `request`, `response`, `find_reflected`, `extract_params`, `insertion_points`, `diff`, `response_body_search`, `http_keywords`, `http_variations`, `passive_intel` | Offline analysis of requests and responses |
+| `analyze` | `analysis` | `request`, `response`, `find_reflected`, `extract_params`, `insertion_points`, `diff`, `response_body_search`, `http_keywords`, `http_variations` | Offline analysis of requests and responses |
 | `util` | `analysis` | `url_encode`, `url_decode`, `base64_encode`, `base64_decode`, `html_encode`, `hash`, `compress`, `decompress`, `random_string`, `random_bytes`, `jwt_decode`, `decode_smart` | Encoding helpers |
 | `findings` | `findings` | `add`, `list`, `remove` | Record and read results |
 | `events` | `findings` | `subscribe`, `unsubscribe`, `get`, `get_by_type`, `clear` | Raijin's event stream |
@@ -73,7 +74,8 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 |---|---|---|
 | `burp_up`, `burp_down`, `burp_status` | `lifecycle` | Start, stop and inspect this target's CLI-managed Burp instances |
 | `ask_user` | `lifecycle` | Ask the user through the MCP client and wait: a confirmation, one of `choices`, or free text; runs alone, `not_supported` means ask in chat |
-| `history_list`, `history_show`, `history_search`, `history_endpoints`, `history_diff`, `history_export` | `history` | Offline review of the `.burp` projects (`guide {"topic":"offline-history"}`) |
+| `history_list`, `history_show`, `history_search`, `history_diff`, `history_export` | `history` | Offline review of the `.burp` projects (`guide {"topic":"offline-history"}`) |
+| `graph_sync`, `graph_summary`, `graph_endpoints`, `graph_node`, `graph_identity`, `graph_fetch`, `graph_secrets`, `graph_flows`, `graph_diff` | `graph` | Endpoint graph from traffic, JavaScript, source maps and pages: coverage, params, statuses per identity, flows, secrets (`guide {"topic":"recon-probes"}`) |
 | `data_list`, `data_search`, `data_get`, `data_payloads`, `data_add`, `data_import`, `data_update` | `data` | PortSwigger cheat sheets, BChecks, Bambdas and this target's own data (`guide {"topic":"data-library"}`) |
 | `bcheck_validate` | `data` | Check a BCheck offline: errors and warnings by line; every import and save runs it |
 

@@ -1,0 +1,26 @@
+[package]
+name = "jsmap"
+description = "Maps the HTTP surface of JavaScript, HTML and source maps: endpoints with methods and params, client routes, chunks, GraphQL operations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+base64.workspace = true
+lol_html.workspace = true
+memchr.workspace = true
+oxc_allocator.workspace = true
+oxc_ast.workspace = true
+oxc_ast_visit.workspace = true
+oxc_parser.workspace = true
+oxc_semantic.workspace = true
+oxc_span.workspace = true
+oxc_str.workspace = true
+oxc_syntax.workspace = true
+regex.workspace = true
+serde.workspace = true
+sourcemap.workspace = true
+
+[lints]
+workspace = true

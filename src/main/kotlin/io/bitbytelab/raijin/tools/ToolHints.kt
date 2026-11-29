@@ -18,6 +18,7 @@ internal object ToolHints {
             "turbo_docs",
             "util",
             "analyze",
+            "traffic_feed",
         )
 
     /** At least one action removes, overwrites or shuts down something. */
@@ -70,6 +71,7 @@ internal object ToolHints {
             "collaborator",
             "ai",
             "api_import_openapi",
+            "traffic_fetch",
         )
 
     fun of(name: String): ToolAnnotations =

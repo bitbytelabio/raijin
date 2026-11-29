@@ -82,29 +82,6 @@ fn list_filters_projects_sources_and_status() {
 }
 
 #[test]
-fn endpoints_merge_the_same_path_across_projects() {
-    let fixture = common::target("");
-    let out = history(&fixture, &["endpoints"]);
-    let endpoints = out["endpoints"].as_array().expect("endpoints");
-    let users_get = endpoints
-        .iter()
-        .find(|e| e["path"] == "/api/users" && e["method"] == "GET")
-        .expect("GET /api/users");
-    assert_eq!(users_get["count"], 2);
-    assert_eq!(users_get["query_params"], serde_json::json!(["id"]));
-    assert_eq!(users_get["projects"], serde_json::json!(["p1", "p2"]));
-    let users_post = endpoints
-        .iter()
-        .find(|e| e["path"] == "/api/users" && e["method"] == "POST")
-        .expect("POST /api/users");
-    assert_eq!(users_post["body_params"], serde_json::json!(["name"]));
-    assert!(
-        endpoints.iter().any(|e| e["path"] == "/api/admin"),
-        "archive exchanges are mapped too"
-    );
-}
-
-#[test]
 fn search_finds_the_post_body() {
     let fixture = common::target("");
     let out = history(&fixture, &["search", "\"name\":\"x\"", "--in", "req"]);

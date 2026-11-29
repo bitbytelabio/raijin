@@ -33,10 +33,13 @@ use super::api::{ApiError, Endpoint, ToolApi};
 use super::args::{call_fits, is_empty_value, parse_args, schema_of};
 use super::error::{self, Code, ToolError, guide_call};
 use super::{files, spill, stdin};
+
+mod graph_tools;
 use crate::burp::{instance, launch};
 use crate::catalog::{self, ActionSpec, Catalog, SKILL_FILE, ToolSpec};
 use crate::config::{Mode, Remote, Target, user_state_dir};
 use crate::data::{self, store};
+use crate::graph;
 use crate::history;
 use crate::jar::{self, Assets};
 use crate::util::{
@@ -110,6 +113,12 @@ run, e.g. run {\"do\":\"proxy_history\",\"count\":20}.";
 
 const LIFECYCLE: &str = "lifecycle";
 const HISTORY: &str = "history";
+const GRAPH: &str = "graph";
+/// The domains whose tools the CLI runs itself.
+const LOCAL_DOMAINS: [&str; 4] = [LIFECYCLE, HISTORY, GRAPH, DATA];
+const GRAPH_DESCRIPTION: &str = "Endpoint graph of a project: endpoints from traffic, JavaScript, source maps and HTML as templates with params, coverage (discovered/requested/tested), statuses per identity, value flows and secrets; live from a running Burp or offline from .burp files.";
+const GRAPH_NOTES: &str =
+    "Every graph_* call first syncs new traffic (up to 10 s); graph_sync catches up or rebuilds.";
 const OTHER: &str = "other";
 
 const LIFECYCLE_DESCRIPTION: &str =
@@ -136,6 +145,7 @@ const SUMMARY_BYTES: usize = 200;
 fn local_playbook(domain: &str) -> &'static str {
     match domain {
         HISTORY => "offline-history",
+        GRAPH => "recon-probes",
         DATA => "data-library",
         _ => "overview",
     }
@@ -292,15 +302,6 @@ const LOCAL_TOOLS: &[LocalTool] = &[
         destructive: false,
     },
     LocalTool {
-        name: "history_endpoints",
-        domain: HISTORY,
-        description: "API map: exchanges grouped by host + method + path, with query/body parameter names, statuses and projects.",
-        schema: schema_of::<history::endpoints::EndpointsParams>,
-        example: r#"{"do":"history_endpoints","limit":50}"#,
-        read_only: true,
-        destructive: false,
-    },
-    LocalTool {
         name: "history_diff",
         domain: HISTORY,
         description: "Unified diff of two exchanges (response by default).",
@@ -316,6 +317,87 @@ const LOCAL_TOOLS: &[LocalTool] = &[
         schema: schema_of::<history::export::ExportParams>,
         example: r#"{"do":"history_export"}"#,
         read_only: false,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_sync",
+        domain: GRAPH,
+        description: "Bring the endpoint graph up to date (live: proxy history, site map and other tools' traffic of the running Burp; offline: the project's .burp and archive), or rebuild it (identity labels stay). Reports what was read and whether it is behind.",
+        schema: schema_of::<graph::SyncParams>,
+        example: r#"{"do":"graph_sync"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_summary",
+        domain: GRAPH,
+        description: "Hosts with endpoint counts by state and kind, identities, the top untested endpoints, chunks and source maps still to fetch, and the secret count.",
+        schema: schema_of::<graph::SummaryParams>,
+        example: r#"{"do":"graph_summary"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_endpoints",
+        domain: GRAPH,
+        description: "Endpoint templates (/api/users/{id}) with methods, state (discovered/requested/tested), sources (traffic, js, source_map, html, sitemap), params and types, statuses per identity and where scripts name them; filtered and paged.",
+        schema: schema_of::<graph::EndpointsParams>,
+        example: r#"{"do":"graph_endpoints","state":"discovered","source":"js"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_node",
+        domain: GRAPH,
+        description: "One endpoint whole: params with sample values, statuses per identity, sample requests (refs for history_show / proxy_history), every script line that names it, incoming links and Referers, flow counts and a sample URL.",
+        schema: schema_of::<graph::NodeParams>,
+        example: r#"{"do":"graph_node","id":1}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_identity",
+        domain: GRAPH,
+        description: "Name an identity (a session cookie, JWT subject or Authorization fingerprint) so statuses and diffs read as alice/admin; an empty label clears it.",
+        schema: schema_of::<graph::IdentityParams>,
+        example: r#"{"do":"graph_identity","fingerprint":"cookie:3f2a9c1b7d4e","label":"alice"}"#,
+        read_only: false,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_fetch",
+        domain: GRAPH,
+        description: "Request the chunks and source maps the graph found but never saw (scope-checked by the extension), and analyze them: lazily loaded routes and original sources become endpoints. Needs the project's Burp running.",
+        schema: schema_of::<graph::FetchParams>,
+        example: r#"{"do":"graph_fetch"}"#,
+        read_only: false,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_secrets",
+        domain: GRAPH,
+        description: "Secrets in traffic, scripts and original sources: credentials by Kingfisher's rules (in scripts only inside strings and comments) and intel (internal URLs, buckets, stack traces, versions), grouped by value with where they occur.",
+        schema: schema_of::<graph::SecretsParams>,
+        example: r#"{"do":"graph_secrets","min_confidence":"medium"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_flows",
+        domain: GRAPH,
+        description: "Value flows (an id or token a response handed out, sent back by a later request: candidates for IDOR and CSRF checks) and reflections (request values echoed in the response).",
+        schema: schema_of::<graph::FlowsParams>,
+        example: r#"{"do":"graph_flows","kind":"value"}"#,
+        read_only: true,
+        destructive: false,
+    },
+    LocalTool {
+        name: "graph_diff",
+        domain: GRAPH,
+        description: "Compare statuses per endpoint: mode identity (a against b: where one gets 2xx and the other 401/403) or mode time (endpoints new or with changed statuses since since_ms).",
+        schema: schema_of::<graph::DiffParams>,
+        example: r#"{"do":"graph_diff","mode":"identity","a":"alice","b":"bob"}"#,
+        read_only: true,
         destructive: false,
     },
     LocalTool {
@@ -892,12 +974,6 @@ fn run_history(
             let (params, notes) = local_args(local, arguments).map_err(Refused)?;
             let value =
                 history::search::run(target, &params).map_err(|e| Failed(e, notes.clone()))?;
-            Ok((to_value(serde_json::to_value(value))?, notes))
-        }
-        "history_endpoints" => {
-            let (params, notes) = local_args(local, arguments).map_err(Refused)?;
-            let value =
-                history::endpoints::run(target, &params).map_err(|e| Failed(e, notes.clone()))?;
             Ok((to_value(serde_json::to_value(value))?, notes))
         }
         "history_diff" => {
@@ -1757,7 +1833,7 @@ fn intent_error(
 /// Every domain `guide` knows: the catalog's, then the CLI's own.
 fn domain_names(catalog: &Catalog) -> Vec<String> {
     let mut domains: Vec<String> = catalog.domains.iter().map(|d| d.name.clone()).collect();
-    domains.extend([LIFECYCLE, HISTORY, DATA].map(str::to_owned));
+    domains.extend(LOCAL_DOMAINS.map(str::to_owned));
     domains
 }
 
@@ -1802,6 +1878,10 @@ const NOUN_DOMAINS: &[(&str, &str)] = &[
     ("requests", "http"),
     ("http", "http"),
     ("history", HISTORY),
+    ("endpoint", GRAPH),
+    ("endpoints", GRAPH),
+    ("secret", GRAPH),
+    ("secrets", GRAPH),
 ];
 
 /// `unknown_tool` for a name nothing is near: the domains to look in, `see` the nearest one (by
@@ -1988,6 +2068,8 @@ pub struct Core {
     api: ToolApi,
     /// Projects whose "is running; data may be incomplete" warning this session already gave.
     warned_live: std::sync::Mutex<BTreeSet<String>>,
+    /// One graph sync or query at a time per project (`graph_*`).
+    graph_locks: std::sync::Mutex<BTreeMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// `~/.raijin/data`: `PortSwigger`'s data, shared by every target.
     data_root: Option<PathBuf>,
     /// Whether data calls download missing and stale sources ([`store::AUTO_UPDATE_ENV`]).
@@ -2054,6 +2136,7 @@ pub async fn serve(surface: Surface, remote_flag: Option<String>) -> Result<()> 
         assets: OnceCell::new(),
         api: ToolApi::new(),
         warned_live: std::sync::Mutex::default(),
+        graph_locks: std::sync::Mutex::default(),
         data_root: crate::config::user_data_dir().ok(),
         data_auto_update: store::auto_update(),
         data_checked: tokio::sync::Mutex::new(false),
@@ -2702,6 +2785,7 @@ impl Core {
         let result = match local.domain {
             LIFECYCLE => self.lifecycle(local, arguments).await,
             DATA => self.data(local, arguments).await,
+            GRAPH => self.graph(local, arguments).await,
             _ => self.history(local, arguments).await,
         };
         let result = error::mirror_warnings(error::with_notes(result, &notes));
@@ -3021,10 +3105,8 @@ impl Core {
             Some(topic) if crate::browser::is_topic(topic) => crate::browser::topic(topic),
             Some(topic) => {
                 let names = topic_names(catalog, live.as_deref(), &other);
-                let domains = catalog.map_or_else(
-                    || [LIFECYCLE, HISTORY, DATA].map(str::to_owned).to_vec(),
-                    domain_names,
-                );
+                let domains =
+                    catalog.map_or_else(|| LOCAL_DOMAINS.map(str::to_owned).to_vec(), domain_names);
                 let first_segment = topic.split('.').next().unwrap_or_default();
                 self.topic(topic, catalog, live.as_deref(), &other)
                     .or_else(|| {
@@ -3176,22 +3258,18 @@ impl Core {
             LIFECYCLE_DESCRIPTION,
             &lifecycle.join(", "),
         ));
-        let history_tools: Vec<&str> = LOCAL_TOOLS
-            .iter()
-            .filter(|t| t.domain == HISTORY)
-            .map(|t| t.name)
-            .collect();
-        lines.push(domain_line(
-            HISTORY,
-            HISTORY_DESCRIPTION,
-            &history_tools.join(", "),
-        ));
-        let data_tools: Vec<&str> = LOCAL_TOOLS
-            .iter()
-            .filter(|t| t.domain == DATA)
-            .map(|t| t.name)
-            .collect();
-        lines.push(domain_line(DATA, DATA_DESCRIPTION, &data_tools.join(", ")));
+        for (domain, description) in [
+            (HISTORY, HISTORY_DESCRIPTION),
+            (GRAPH, GRAPH_DESCRIPTION),
+            (DATA, DATA_DESCRIPTION),
+        ] {
+            let tools: Vec<&str> = LOCAL_TOOLS
+                .iter()
+                .filter(|t| t.domain == domain)
+                .map(|t| t.name)
+                .collect();
+            lines.push(domain_line(domain, description, &tools.join(", ")));
+        }
         lines.push(crate::browser::overview_line());
 
         lines.push(String::new());
@@ -3224,6 +3302,27 @@ impl Core {
         }
     }
 
+    /// The tools, description and notes of a domain the CLI owns.
+    fn local_domain(
+        &self,
+        domain: &str,
+    ) -> Option<(Vec<&'static LocalTool>, &'static str, &'static str)> {
+        let of = |d: &str| -> Vec<&'static LocalTool> {
+            LOCAL_TOOLS.iter().filter(|t| t.domain == d).collect()
+        };
+        Some(match domain {
+            LIFECYCLE => (
+                self.lifecycle_tools(),
+                LIFECYCLE_DESCRIPTION,
+                LIFECYCLE_NOTES,
+            ),
+            HISTORY => (of(HISTORY), HISTORY_DESCRIPTION, HISTORY_NOTES),
+            GRAPH => (of(GRAPH), GRAPH_DESCRIPTION, GRAPH_NOTES),
+            DATA => (of(DATA), DATA_DESCRIPTION, DATA_NOTES),
+            _ => return None,
+        })
+    }
+
     /// A domain's tools, one summary line each and no schemas.
     fn domain_topic(
         &self,
@@ -3239,19 +3338,7 @@ impl Core {
                 .collect()
         };
         let (description, notes, playbook, tools) =
-            if domain == LIFECYCLE || domain == HISTORY || domain == DATA {
-                let of = |d: &str| -> Vec<&LocalTool> {
-                    LOCAL_TOOLS.iter().filter(|t| t.domain == d).collect()
-                };
-                let (tools, description, notes): (Vec<&LocalTool>, _, _) = match domain.as_str() {
-                    LIFECYCLE => (
-                        self.lifecycle_tools(),
-                        LIFECYCLE_DESCRIPTION,
-                        LIFECYCLE_NOTES,
-                    ),
-                    HISTORY => (of(HISTORY), HISTORY_DESCRIPTION, HISTORY_NOTES),
-                    _ => (of(DATA), DATA_DESCRIPTION, DATA_NOTES),
-                };
+            if let Some((tools, description, notes)) = self.local_domain(&domain) {
                 (
                     description.to_owned(),
                     notes.to_owned(),
@@ -5159,9 +5246,6 @@ mod tests {
             "history_search" => {
                 local_args::<history::search::SearchParams>(local, arguments).map(drop)
             }
-            "history_endpoints" => {
-                local_args::<history::endpoints::EndpointsParams>(local, arguments).map(drop)
-            }
             "history_diff" => local_args::<history::diff::DiffParams>(local, arguments).map(drop),
             "history_export" => {
                 local_args::<history::export::ExportParams>(local, arguments).map(drop)
@@ -5174,6 +5258,15 @@ mod tests {
             "data_import" => local_args::<data::tools::ImportArgs>(local, arguments).map(drop),
             "data_update" => local_args::<data::tools::UpdateArgs>(local, arguments).map(drop),
             "bcheck_validate" => local_args::<BcheckValidateArgs>(local, arguments).map(drop),
+            "graph_sync" => local_args::<graph::SyncParams>(local, arguments).map(drop),
+            "graph_summary" => local_args::<graph::SummaryParams>(local, arguments).map(drop),
+            "graph_endpoints" => local_args::<graph::EndpointsParams>(local, arguments).map(drop),
+            "graph_node" => local_args::<graph::NodeParams>(local, arguments).map(drop),
+            "graph_identity" => local_args::<graph::IdentityParams>(local, arguments).map(drop),
+            "graph_fetch" => local_args::<graph::FetchParams>(local, arguments).map(drop),
+            "graph_secrets" => local_args::<graph::SecretsParams>(local, arguments).map(drop),
+            "graph_flows" => local_args::<graph::FlowsParams>(local, arguments).map(drop),
+            "graph_diff" => local_args::<graph::DiffParams>(local, arguments).map(drop),
             other => panic!("no parser for local tool {other}"),
         }
     }
@@ -5386,6 +5479,7 @@ mod weak_model {
             assets: OnceCell::new(),
             api: ToolApi::new(),
             warned_live: std::sync::Mutex::default(),
+            graph_locks: std::sync::Mutex::default(),
             data_root: Some(dir.join("cache")),
             data_auto_update: false,
             data_checked: tokio::sync::Mutex::new(false),
@@ -6052,6 +6146,7 @@ mod see_notes {
             assets: OnceCell::new(),
             api: ToolApi::new(),
             warned_live: std::sync::Mutex::default(),
+            graph_locks: std::sync::Mutex::default(),
             data_root: Some(dir.path().join("cache")),
             data_auto_update: false,
             data_checked: tokio::sync::Mutex::new(false),

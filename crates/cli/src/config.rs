@@ -290,6 +290,13 @@ impl Target {
         self.state_dir().join("archive").join(project)
     }
 
+    /// The endpoint graph of `project` (`graph_*` tools).
+    pub fn graph_file(&self, project: &str) -> PathBuf {
+        self.state_dir()
+            .join("graph")
+            .join(format!("{project}.sqlite"))
+    }
+
     pub fn log_file(&self, project: &str) -> PathBuf {
         self.state_dir().join("logs").join(format!("{project}.log"))
     }

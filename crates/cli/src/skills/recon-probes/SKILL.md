@@ -17,7 +17,10 @@ one variant showed a signal for its class.
 | Technology and WAF | `run {"do":"recon.fingerprint","url":"https://example.com/"}` |
 | Hidden paths | `run {"do":"recon.content_discovery","base_url":"https://example.com/","paths":["<...>"]}` |
 | Hidden parameters | `run {"do":"recon.param_mine","url":"https://example.com/search"}` |
-| Endpoints in JavaScript already in history | `run {"do":"recon.js_endpoints"}` |
+| Endpoint map: traffic, JavaScript, source maps, pages | `run {"do":"graph_summary"}` |
+| Endpoints only scripts name (never requested) | `run {"do":"graph_endpoints","state":"discovered","source":"js"}` |
+| Chunks and source maps the bundle loads on demand | `run {"do":"graph_fetch"}` |
+| Secrets in traffic and scripts | `run {"do":"graph_secrets"}` |
 | Requests from an OpenAPI/Swagger document | `run {"do":"api_import_openapi","spec_json":"<document>"}` |
 
 | Probe | Class | Call |
@@ -34,8 +37,9 @@ one variant showed a signal for its class.
 ## Workflow
 1. Scope first: `run {"do":"scope.include","url":"https://example.com"}`.
 2. Fingerprint: `recon.fingerprint`.
-3. Discover: `recon.content_discovery`, `recon.js_endpoints` (map it first:
-   `guide {"topic":"webapp-testing/references/mapping.md"}`), `api_import_openapi`.
+3. Discover: browse the target, then `graph_summary`, `graph_fetch` (lazy chunks and source maps) and
+   `graph_endpoints`; `recon.content_discovery` and `api_import_openapi` for what scripts do not name (map
+   it first: `guide {"topic":"webapp-testing/references/mapping.md"}`).
 4. Mine parameters: `recon.param_mine`.
 5. Probe the class the target suggests (table above; observed signals map to classes in
    `guide {"topic":"webapp-testing/references/signals.md"}`).
@@ -49,6 +53,9 @@ one variant showed a signal for its class.
   payment) unless you mean to.
 - A probe hit is a lead, not a finding. Refusals that look alike are informational in the authorization
   probes; a timeout is never evidence in `probe.injection`.
+- Identities in the graph are fingerprints of session cookies, JWT subjects and Authorization values; name
+  them with `run {"do":"graph_identity","fingerprint":"<from graph_summary>","label":"alice"}` so statuses
+  and `graph_diff` read well.
 - Decode a token with `run {"do":"util.jwt_decode","token":"<jwt>"}` before `probe.jwt`.
 
 ## Done when
@@ -57,7 +64,7 @@ The probe's lead reproduces with one `http_send_request`, and it is recorded:
 
 ## References
 - `guide {"topic":"recon-probes/references/recon.md"}`: fingerprint, content discovery, parameter mining,
-  JavaScript endpoints and source maps, OpenAPI import.
+  the endpoint graph, OpenAPI import.
 - `guide {"topic":"recon-probes/references/probes.md"}`: the CORS, cache, GraphQL and injection probes.
 - `guide {"topic":"recon-probes/references/authz.md"}`: `auth_diff`, `probe.access_control`, `probe.idor`.
 - `guide {"topic":"recon-probes/references/jwt.md"}`: `probe.jwt` modes, `jwt_keys`, `util.jwt_decode`.

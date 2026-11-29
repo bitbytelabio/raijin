@@ -130,7 +130,6 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `organizer_get_items` | `organizer` | `get_items` |
 | `organizer_send` | `organizer` | `send` |
 | `organizer_set_status` | `organizer` | `set_status` |
-| `passive_intel` | `analyze` | `passive_intel` |
 | `persistence_delete` | `persistence` | `delete` |
 | `persistence_get` | `persistence` | `get` |
 | `persistence_list` | `persistence` | `list` |
@@ -157,7 +156,6 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `proxy_websocket_history_search` | `websocket` | `history_search` |
 | `recon_content_discovery` | `recon` | `content_discovery` |
 | `recon_fingerprint` | `recon` | `fingerprint` |
-| `recon_js_endpoints` | `recon` | `js_endpoints` |
 | `recon_param_mine` | `recon` | `param_mine` |
 | `repeater_send` | `send_to_tool` | `repeater` |
 | `repeater_tab_get` | `tabs` | `repeater_get` |

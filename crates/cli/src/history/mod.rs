@@ -4,7 +4,6 @@
 //! same parameters: the parameter structs derive both `clap::Args` and `Deserialize`/`JsonSchema`.
 
 pub mod diff;
-pub mod endpoints;
 pub mod export;
 pub mod list;
 pub mod search;

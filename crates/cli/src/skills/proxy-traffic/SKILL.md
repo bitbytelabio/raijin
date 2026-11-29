@@ -34,7 +34,7 @@ itself land in the site map instead (`http-testing`); yesterday's `.burp` files 
    redacted); `max_response_length` cuts it.
 3. Annotate: `proxy_annotate` marks items worth returning to; `sitemap.annotate` does the same for site map
    entries, `organizer.annotate` for Organizer items.
-4. Mine: `run {"do":"recon.js_endpoints"}` and `run {"do":"analyze.passive_intel"}` summarise what traffic
+4. Mine: `run {"do":"graph_endpoints"}` and `run {"do":"graph_secrets"}` summarise what traffic
    already revealed.
 5. Change live traffic only when reading is not enough: Burp's Intercept switch, a hold queue that lets you
    edit, forward or drop messages, proxy rules, or an auth header on every request

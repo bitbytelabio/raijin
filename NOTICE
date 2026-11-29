@@ -123,6 +123,15 @@ amber
             Cargo.toml gained a provenance header). The raijin CLI
             uses it to read .burp project files offline.
 
+Kingfisher
+  https://github.com/mongodb/kingfisher
+  Copyright MongoDB, Inc.
+  Apache License, Version 2.0 (crates kingfisher-scanner, kingfisher-rules,
+  kingfisher-core); the bundled detection rules are Apache-2.0 AND MIT AND
+  CC-BY-SA-4.0.
+  Linked: the raijin CLI's endpoint graph (graph_secrets) scans traffic and
+          scripts with its rules.
+
 Autorize
   https://github.com/PortSwigger/autorize (Barak Tawily, AppSec Labs)
   The autorize tool (live proxy tap that replays requests under other
