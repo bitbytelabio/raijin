@@ -8,7 +8,8 @@ metadata:
     language: v2-beta              # or v1-beta
     name: "What it finds"
     description: "One sentence"    # optional, warned when missing
-    author: "You"                  # optional, warned when missing; tags: "a", "b" optional
+    author: "You"                  # optional, warned when missing
+    tags: "active", "injection"    # optional
 
 define:                            # optional: values worked out once per run
     marker = `{random_str(8)}`
@@ -63,8 +64,9 @@ given request then
 A request value has `.request` and `.response`. `.request` has `method`, `url`, `http_version`,
 `headers`, `body`; `.response` has `status_code`, `headers`, `body`, `http_version`, `url`; a `url` has
 `protocol`, `host`, `port`, `path`, `file`, `query`: `{base.request.url.path}`,
-`{probe.response.status_code}`. `{probe}` alone compares the whole exchange. `run for each:` values cannot
-use `define:` variables.
+`{probe.response.status_code}`. `{probe}` alone compares the whole exchange.
+
+`run for each:` values cannot use `define:` variables.
 
 ## Functions
 
@@ -77,10 +79,12 @@ use `define:` variables.
 | `md5(x)`, `sha1(x)`, `sha256(x)` | one value |
 | `regex_replace(x, "<regex>", "<replacement>")` | three values |
 
-Function names and `base`, `latest`, `user_agent`, `insertion_point_base_value` cannot name a variable.
+Function names and `base`, `latest`, `user_agent`, `insertion_point_base_value` cannot name a variable or
+request.
 
 ## Strings
-- `"..."` is literal text: `{x}` stays as written; `\"` is a quote. `#` starts a comment to the line end.
+- `"..."` is literal text: `{x}` stays as written; `\"` is a quote.
+- `#` starts a comment to the end of the line.
 - Backtick strings interpolate `{variable}` and `{function(...)}`; `\{` is a literal brace, and `\n`,
   `\r`, `\t`, `\s`, `\b`, `\f` are escapes there only.
 - A backtick string over several lines (a raw request) becomes CRLF lines with leading spaces trimmed;
