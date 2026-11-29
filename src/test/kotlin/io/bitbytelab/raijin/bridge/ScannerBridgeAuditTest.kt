@@ -6,6 +6,7 @@ import burp.api.montoya.http.message.requests.HttpRequest
 import burp.api.montoya.internal.MontoyaObjectFactory
 import burp.api.montoya.internal.ObjectFactoryLocator
 import burp.api.montoya.scanner.AuditConfiguration
+import burp.api.montoya.scanner.Crawl
 import burp.api.montoya.scanner.ReportFormat
 import burp.api.montoya.scanner.Scanner
 import burp.api.montoya.scanner.audit.Audit
@@ -16,6 +17,7 @@ import burp.api.montoya.sitemap.SiteMap
 import burp.api.montoya.sitemap.SiteMapFilter
 import io.bitbytelab.raijin.events.EventBus
 import io.bitbytelab.raijin.safety.SafeRegex
+import io.bitbytelab.raijin.state.ScanTask
 import io.bitbytelab.raijin.state.StateManager
 import java.lang.reflect.Proxy
 import java.util.Base64
@@ -28,6 +30,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -243,6 +246,30 @@ class ScannerBridgeAuditTest {
         audit.status = "Cancelled"
         bridge.listTasks(null)
         assertTrue(state.trafficRules.isEmpty())
+    }
+
+    @Test
+    fun `a crawl Burp cannot report on gets no made-up status or count`() {
+        val crawl: Crawl = fake { method, _ ->
+            when (method) {
+                "statusMessage" -> throw NotImplementedError("Not yet implemented")
+                "requestCount",
+                "errorCount" -> 0
+                else -> error("unexpected Crawl.$method")
+            }
+        }
+        state.scanTasks["scan-c"] =
+            ScanTask(taskId = "scan-c", type = "crawl", taskObject = crawl, createdAt = "t")
+
+        val result = bridge.getTaskStatus("scan-c")
+        assertEquals(JsonNull, result["status"])
+        assertFalse("request_count" in result, "$result")
+        assertEquals("running", result.text("state"))
+        assertEquals(0, result.getValue("error_count").jsonPrimitive.int)
+
+        val listed = bridge.listTasks(null).single().jsonObject
+        assertEquals(JsonNull, listed["status"])
+        assertFalse("request_count" in listed, "$listed")
     }
 
     // ---- nothing is left behind by a start that fails ---------------------------

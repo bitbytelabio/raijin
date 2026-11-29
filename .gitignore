@@ -32,6 +32,8 @@ __pycache__/
 *.class
 
 # Local
+# Decompiled Burp jar (jadx), a reference for burp/BurpInternals.kt; PortSwigger's code, never committed
+/burp-ref/
 *.local
 *.burp
 .env

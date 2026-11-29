@@ -418,6 +418,7 @@ fn user_options(target: &Target, project: &str, mode: Mode, jar: &Path) -> Resul
         extensions.push(extension_entry(&name, &path, ext.kind.as_str(), stream));
     }
     Ok(json!({"user_options": {
+        "ai": {"enabled": target.config.burp_ai},
         "display": {"user_interface": {"look_and_feel": target.config.theme.burp_name()}},
         "extender": {"extensions": extensions},
         "misc": {
@@ -545,5 +546,24 @@ mod tests {
         .expect("config");
         let light = Target::discover_or_init(dir.path()).expect("reload");
         assert_eq!(look(&light), "Light");
+    }
+
+    #[test]
+    fn overlay_turns_burp_ai_off_unless_enabled() {
+        let ai = |target: &Target| {
+            let options = user_options(target, "main", Mode::Ui, Path::new("/x/raijin.jar"))
+                .expect("overlay");
+            options["user_options"]["ai"]["enabled"].clone()
+        };
+        let dir = tempfile::tempdir().expect("temp dir");
+        let scaffolded = Target::discover_or_init(dir.path()).expect("auto init");
+        assert_eq!(ai(&scaffolded), false);
+        fs::write(
+            dir.path().join(crate::config::CONFIG_FILE),
+            "burp_ai = true\n",
+        )
+        .expect("config");
+        let enabled = Target::discover_or_init(dir.path()).expect("reload");
+        assert_eq!(ai(&enabled), true);
     }
 }

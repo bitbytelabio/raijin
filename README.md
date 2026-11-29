@@ -133,7 +133,7 @@ raijin update            # latest CLI + raijin.jar; `--check` only reports, `rai
 
 `raijin mcp` serves MCP 2026-07-28 (`server/discover`) and the older `initialize` handshake. It has two tools: `guide` (running Burp instances, every tool by domain, one tool's `inputSchema`, a playbook) and `run` (`{"do":"scope.check","url":"https://example.com"}`, or a `batch` of such steps). The playbooks ship in the binary and are served as prompts, Skills-extension entries and `skill://<name>/SKILL.md` resources.
 
-`raijin up` loads `raijin.jar` from beside the `raijin` binary when it is the jar of the same release (what the install script installs), else the matching release jar downloaded once to `~/.raijin/jars/` (`RAIJIN_JAR` or `jar` in `raijin.toml` overrides it). Settings in `raijin.toml` include `mode` (`headless` / `ui`), `theme` (`dark` / `light`, default `dark`) and `task_engine` (`running` / `paused`, default `running`: Burp pauses its tasks when it reopens a project, `running` resumes them so proxy traffic keeps reaching the site map).
+`raijin up` loads `raijin.jar` from beside the `raijin` binary when it is the jar of the same release (what the install script installs), else the matching release jar downloaded once to `~/.raijin/jars/` (`RAIJIN_JAR` or `jar` in `raijin.toml` overrides it). Settings in `raijin.toml` include `mode` (`headless` / `ui`), `theme` (`dark` / `light`, default `dark`), `burp_ai` (default `false`: Burp's AI features off) and `task_engine` (`running` / `paused`, default `running`: Burp pauses its tasks when it reopens a project, `running` resumes them so proxy traffic keeps reaching the site map).
 
 ### Endpoints
 

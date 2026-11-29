@@ -30,4 +30,24 @@ class ScanProgressTest {
         assertNull(ScanProgress.endedBy("Paused", limit * 10))
         assertNull(ScanProgress.endedBy("Waiting to start", limit * 10))
     }
+
+    @Test
+    fun `a crawl ends as soon as Burp's task state says so, without waiting to stand still`() {
+        val limit = ScanProgress.IDLE_LIMIT_MS
+        assertEquals("task_state", ScanProgress.endedBy(null, 0, taskEnded = true))
+        assertNull(ScanProgress.endedBy(null, limit - 1, taskEnded = false))
+        assertEquals("idle", ScanProgress.endedBy(null, limit, taskEnded = null))
+    }
+
+    @Test
+    fun `on a Burp build other than the pinned one the task state is not read`() {
+        val crawl =
+            object {
+                @Suppress("unused") val Zs = Any()
+            }
+        assertNull(BurpInternals.crawlEnded(crawl, BurpInternals.BUILD + 1))
+        assertNull(BurpInternals.crawlEnded(crawl, null))
+        // The pinned build, but objects without Burp's names: no crash, no answer.
+        assertNull(BurpInternals.crawlEnded(crawl, BurpInternals.BUILD))
+    }
 }

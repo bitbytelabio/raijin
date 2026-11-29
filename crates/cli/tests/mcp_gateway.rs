@@ -1182,9 +1182,9 @@ async fn quick_calls_stay_inline_for_task_clients() {
     client.cancel().await.expect("close");
 }
 
-// ---- Live: a running Burp (docs/dev/smoke/burp-ui-live-smoke.md)
+// ---- Live: a running Burp (docs/dev/test/burp-ui-live-smoke.md)
 
-const LIVE: &str = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md";
+const LIVE: &str = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md";
 
 type LiveClient = RunningService<RoleClient, Asker>;
 
@@ -1286,33 +1286,66 @@ async fn live_task(
 }
 
 #[tokio::test]
-#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
-async fn live_followed_scans_end_by_burp_state() {
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_followed_audit_ends_by_burp_state() {
     let (_, url) = live_env();
     let client = live_client().await;
-    let scans = [
-        (
-            json!({"do": "scanner.start_audit", "urls": [url], "audit_mode": "light"}),
-            15,
-        ),
-        (json!({"do": "scanner.start_crawl", "urls": [url]}), 30),
-    ];
-    for (arguments, minutes) in scans {
-        let limit = std::time::Duration::from_secs(minutes * 60);
-        let (status, value) = live_task(&client, arguments.clone(), limit).await;
-        assert_eq!(status, TaskStatus::Completed, "{arguments}");
-        let value = value.expect("result");
-        println!("{}: status {}", arguments["do"], value["status"]);
-        assert!(
-            matches!(value["ended_by"].as_str(), Some("status" | "idle")),
-            "{value}"
-        );
-    }
+    let arguments = json!({"do": "scanner.start_audit", "urls": [url], "audit_mode": "light"});
+    let limit = std::time::Duration::from_mins(15);
+    let (status, value) = live_task(&client, arguments.clone(), limit).await;
+    assert_eq!(status, TaskStatus::Completed, "{arguments}");
+    let value = value.expect("result");
+    println!("{}: status {}", arguments["do"], value["status"]);
+    assert!(
+        matches!(value["ended_by"].as_str(), Some("status" | "idle")),
+        "{value}"
+    );
     client.cancel().await.expect("close");
 }
 
 #[tokio::test]
-#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_followed_crawl_ends_when_the_site_map_stops_growing() {
+    let (_, url) = live_env();
+    let client = live_client().await;
+    let started = std::time::Instant::now();
+    let (status, value) = live_task(
+        &client,
+        json!({"do": "scanner.start_crawl", "urls": [url]}),
+        std::time::Duration::from_mins(30),
+    )
+    .await;
+    assert_eq!(status, TaskStatus::Completed);
+    let value = value.expect("result");
+    let last = &value["status"];
+    assert!(
+        matches!(
+            value["ended_by"].as_str(),
+            Some("task_state" | "idle" | "status")
+        ),
+        "{value}"
+    );
+    assert_ne!(last["status"], json!("running"), "a made-up status: {last}");
+    assert!(
+        last["sitemap_new_entries"].as_i64().unwrap_or(0) > 0,
+        "the crawl added nothing: {last}"
+    );
+    assert_ne!(last.get("request_count"), Some(&json!(0)), "{last}");
+    println!(
+        "crawl {}: {} s, ended_by {}, idle_ms {}, sitemap_new_entries {}, status {}",
+        value["task_id"],
+        started.elapsed().as_secs(),
+        value["ended_by"],
+        last["idle_ms"],
+        last["sitemap_new_entries"],
+        last["status"],
+    );
+    println!("check Burp: Dashboard task for {url} should be Finished; Raijin did not delete it");
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
 async fn live_cancelling_a_followed_turbo_run_stops_it() {
     let (_, url) = live_env();
     let host = url::Url::parse(&url)
@@ -1321,8 +1354,13 @@ async fn live_cancelling_a_followed_turbo_run_stops_it() {
         .expect("host")
         .to_owned();
     let client = live_client().await;
-    let script = "def queueRequests(target, wordlists):\n    engine = RequestEngine(endpoint=target.endpoint, engine=Engine.THREADED, concurrentConnections=1, requestsPerConnection=1)\n    for i in range(100000):\n        engine.queue(target.req, str(i))\n\ndef handleResponse(req, interesting):\n    pass\n";
-    let id = live_start(
+    let known: std::collections::HashSet<String> = live_runs(&client)
+        .await
+        .iter()
+        .filter_map(|r| r["run_id"].as_str().map(str::to_owned))
+        .collect();
+    let script = "def queueRequests(target, wordlists):\n    engine = RequestEngine(endpoint=target.endpoint, engine=Engine.THREADED, concurrentConnections=1, requestsPerConnection=1)\n    for i in range(100000):\n        engine.queue(target.req, str(i))\n\ndef handleResponse(req, interesting):\n    table.add(req)\n";
+    let task = live_start(
         &client,
         json!({
             "do": "turbo_run.start",
@@ -1332,32 +1370,121 @@ async fn live_cancelling_a_followed_turbo_run_stops_it() {
         }),
     )
     .await;
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-    client
-        .cancel_task(CancelTaskParams::new(id.clone()))
-        .await
-        .expect("tasks/cancel");
-    let (status, _) = live_wait(&client, &id, std::time::Duration::from_secs(30)).await;
-    assert_eq!(status, TaskStatus::Cancelled);
 
+    // The run this task started, once it is sending.
     let started = std::time::Instant::now();
-    loop {
-        let runs = json_of(&live_call(&client, json!({"do": "turbo_run.list"})).await);
-        let first = runs.get("runs").unwrap_or(&runs)[0].clone();
-        if first["status"] != "running" {
-            break;
+    let run = loop {
+        let new = live_runs(&client)
+            .await
+            .into_iter()
+            .find(|r| r["run_id"].as_str().is_some_and(|id| !known.contains(id)));
+        if let Some(run) = &new {
+            assert_eq!(
+                run["status"], "running",
+                "the run ended before the cancel: {run}"
+            );
+            if run_sent(run) > 0 {
+                break run.clone();
+            }
         }
         assert!(
             started.elapsed() < std::time::Duration::from_secs(30),
-            "the run still runs after the task was cancelled: {first}"
+            "no new run sending requests after 30 s: {new:?}"
+        );
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    };
+    let run_id = run["run_id"].as_str().expect("run_id").to_owned();
+
+    client
+        .cancel_task(CancelTaskParams::new(task.clone()))
+        .await
+        .expect("tasks/cancel");
+    let (status, _) = live_wait(&client, &task, std::time::Duration::from_secs(30)).await;
+    assert_eq!(status, TaskStatus::Cancelled);
+
+    let started = std::time::Instant::now();
+    let stopped = loop {
+        let run = live_run(&client, &run_id).await;
+        if run["status"] != "running" {
+            break run;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(30),
+            "the run still runs after the task was cancelled: {run}"
         );
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
+    };
+    assert!(
+        matches!(
+            stopped["status"].as_str(),
+            Some("exited-early" | "completed")
+        ),
+        "{stopped}"
+    );
+    let sent = run_sent(&stopped);
+    assert!(
+        sent < 100_000,
+        "the run sent everything before the stop: {stopped}"
+    );
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    let later = live_run(&client, &run_id).await;
+    assert_eq!(run_sent(&later), sent, "requests after the stop: {later}");
+    println!(
+        "run {run_id}: {} ({}), {sent} requests sent",
+        stopped["status"], stopped["status_message"]
+    );
+
+    let deleted = live_call(&client, json!({"do": "turbo_run.delete", "run_id": run_id})).await;
+    assert_ne!(deleted.is_error, Some(true), "{}", text(&deleted));
+    client.cancel().await.expect("close");
+}
+
+/// Every Turbo run Burp knows (`turbo_run.list`), newest first.
+async fn live_runs(client: &LiveClient) -> Vec<Value> {
+    let runs = json_of(&live_call(client, json!({"do": "turbo_run.list"})).await);
+    runs.get("runs")
+        .unwrap_or(&runs)
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Turbo run `run_id` as `turbo_run.list` shows it; fails the test when it is gone.
+async fn live_run(client: &LiveClient, run_id: &str) -> Value {
+    live_runs(client)
+        .await
+        .into_iter()
+        .find(|r| r["run_id"] == run_id)
+        .unwrap_or_else(|| panic!("run {run_id} is not listed"))
+}
+
+/// Requests a Turbo run has sent: its results (the S3 script adds every response to the table)
+/// plus those that got no response.
+fn run_sent(run: &Value) -> i64 {
+    run["result_count"].as_i64().unwrap_or(0) + run["fails"].as_i64().unwrap_or(0)
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_burp_ai_is_off() {
+    let client = live_client().await;
+    let exported = live_call(
+        &client,
+        json!({"do": "burp.export_user_config", "paths": ["user_options.ai"]}),
+    )
+    .await;
+    assert_ne!(exported.is_error, Some(true), "{}", text(&exported));
+    let config = json_of(&exported);
+    assert_eq!(
+        config["user_options"]["ai"]["enabled"],
+        json!(false),
+        "{config}"
+    );
     client.cancel().await.expect("close");
 }
 
 #[tokio::test]
-#[ignore = "needs a running Burp and an Academy lab: docs/dev/smoke/burp-ui-live-smoke.md"]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
 async fn live_burp_agrees_with_the_bcheck_check() {
     let client = live_client().await;
     let fixtures = std::path::Path::new(concat!(

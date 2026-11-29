@@ -1,5 +1,6 @@
 package io.bitbytelab.raijin.tools.scanner
 
+import io.bitbytelab.raijin.bridge.BurpInternals
 import io.bitbytelab.raijin.bridge.ScannerBridge
 import io.bitbytelab.raijin.core.asClampedInt
 import io.bitbytelab.raijin.core.asLongSafe
@@ -197,9 +198,12 @@ object ScannerTools {
             description =
                 "Get the current status of a scanner task including request count, error count, and issue count. " +
                     "For an audit started with an auth header it also says whether the auth rule is still in place. " +
-                    "state is running or ended; ended_by says why: Burp's status message (status), or no change in " +
-                    "request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya reports " +
-                    "no end state of its own and a crawl has no status message; a paused or waiting task stays running.",
+                    "state is running or ended; ended_by says why: Burp's status message (status), Burp's own task " +
+                    "state for a crawl (task_state, read from Burp internals on Burp ${BurpInternals.VERSION} only), or no " +
+                    "change in request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya " +
+                    "reports no end state of its own and a crawl has no status message; a paused or waiting task stays running. " +
+                    "status is null when Burp gives none (a crawl); a crawl's request_count is left out while Burp " +
+                    "reports 0, see sitemap_new_entries.",
             inputSchema =
                 ToolSchema(
                     properties =

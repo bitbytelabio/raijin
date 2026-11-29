@@ -4640,12 +4640,23 @@ impl Core {
             let Some(status) = self.run_value(followed.call("scanner_task.status")).await else {
                 break ("status_error".to_owned(), false);
             };
-            ctx.set_status_message(format!(
-                "scanner task {id}: {} ({} requests, {} issues)",
-                status.get("status").and_then(Value::as_str).unwrap_or("?"),
-                count_of(&status, "request_count"),
-                count_of(&status, "issue_count"),
-            ));
+            let s = status
+                .get("status")
+                .and_then(Value::as_str)
+                .or_else(|| status.get("state").and_then(Value::as_str))
+                .unwrap_or("?");
+            ctx.set_status_message(if status.get("sitemap_new_entries").is_some() {
+                format!(
+                    "scanner task {id}: {s} ({} new site map entries)",
+                    count_of(&status, "sitemap_new_entries"),
+                )
+            } else {
+                format!(
+                    "scanner task {id}: {s} ({} requests, {} issues)",
+                    count_of(&status, "request_count"),
+                    count_of(&status, "issue_count"),
+                )
+            });
             let why = scan_settled(&status);
             last = status;
             if let Some(why) = why {

@@ -67,6 +67,15 @@ internal class ScannerTasks(
     /** Task id -> how long its counters have stood still, for `state` in [getTaskStatus]. */
     private val progress = ConcurrentHashMap<String, ScanProgress>()
 
+    /** Burp's build number, for [BurpInternals]; null when Burp does not say. */
+    private val burpBuild: Long? by lazy {
+        try {
+            api.burpSuite().version().buildNumber()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     /**
      * Starts a crawl task against the given URLs.
      *
@@ -462,7 +471,8 @@ internal class ScannerTasks(
                         sitemapNew,
                     ),
                 )
-        val endedBy = ScanProgress.endedBy(statusMsg, idleMs)
+        val crawlEnded = if (task is Crawl) BurpInternals.crawlEnded(task, burpBuild) else null
+        val endedBy = ScanProgress.endedBy(statusMsg, idleMs, crawlEnded)
 
         return buildJsonObject {
             put("task_id", taskId)
@@ -471,7 +481,7 @@ internal class ScannerTasks(
             put("state", if (endedBy == null) "running" else "ended")
             endedBy?.let { put("ended_by", it) }
             put("idle_ms", idleMs)
-            if (reqCount >= 0) put("request_count", reqCount)
+            reportedRequests(task, reqCount)?.let { put("request_count", it) }
             if (errCount >= 0) put("error_count", errCount)
             if (task is Audit && issueCount >= 0) put("issue_count", issueCount)
             sitemapNew?.let { newEntries ->
@@ -479,9 +489,8 @@ internal class ScannerTasks(
                 put(
                     "sitemap_progress_note",
                     "Heuristic: site map entries with a response under the crawl's seed URL(s), " +
-                        "now vs. at crawl start. Burp's own status/request_count above can be " +
-                        "unreliable (e.g. stuck at 0) on some Burp versions — poll this twice and " +
-                        "watch for it to stop growing instead.",
+                        "now vs. at crawl start. Burp gives a crawl no status and a request count " +
+                        "of 0 — poll this twice and watch for it to stop growing instead.",
                 )
             }
             scanTask.authRuleId?.let { ruleId ->
@@ -522,8 +531,8 @@ internal class ScannerTasks(
         data class TaskEntry(
             val id: String,
             val type: String,
-            val statusMsg: String,
-            val reqCount: Int,
+            val statusMsg: String?,
+            val reqCount: Int?,
             val createdAt: String,
         )
 
@@ -531,20 +540,23 @@ internal class ScannerTasks(
         val entries =
             stateManager.scanTasks.values.map { scanTask ->
                 val msg = safeStatusMessage(scanTask.taskObject)
-                val cnt = safeRequestCount(scanTask.taskObject)
+                val cnt =
+                    reportedRequests(scanTask.taskObject, safeRequestCount(scanTask.taskObject))
                 TaskEntry(scanTask.taskId, scanTask.type, msg, cnt, scanTask.createdAt)
             }
 
         return buildJsonArray {
             entries
-                .filter { status == null || it.statusMsg.contains(status, ignoreCase = true) }
+                .filter {
+                    status == null || it.statusMsg?.contains(status, ignoreCase = true) == true
+                }
                 .forEach { entry ->
                     add(
                         buildJsonObject {
                             put("task_id", entry.id)
                             put("type", entry.type)
                             put("status", entry.statusMsg)
-                            if (entry.reqCount >= 0) put("request_count", entry.reqCount)
+                            entry.reqCount?.let { put("request_count", it) }
                             put("created_at", entry.createdAt)
                         },
                     )
@@ -552,8 +564,11 @@ internal class ScannerTasks(
         }
     }
 
-    /** Safely get status message — Burp 2026.1.5 throws "Not yet implemented". */
-    private fun safeStatusMessage(task: Any): String {
+    /**
+     * Burp's status message for [task], or null when Burp gives no status (Burp 2026.x: a crawl's
+     * statusMessage() is not implemented).
+     */
+    private fun safeStatusMessage(task: Any): String? {
         return try {
             when (task) {
                 is Crawl -> task.statusMessage()
@@ -561,8 +576,16 @@ internal class ScannerTasks(
                 else -> "unknown"
             }
         } catch (_: Throwable) {
-            "running"
+            null
         }
+    }
+
+    /**
+     * Burp's request count as reported, or null when it is unknown: a crawl's 0 is Montoya's, not a
+     * count.
+     */
+    private fun reportedRequests(task: Any, count: Int): Int? = count.takeIf {
+        it > 0 || (it == 0 && task !is Crawl)
     }
 
     /** Safely get request count — may throw on some Burp versions. */

@@ -161,6 +161,9 @@ pub struct Config {
     pub mode: Mode,
     #[serde(default)]
     pub theme: Theme,
+    /// Burp's AI features (`user_options.ai.enabled`); off unless the target turns them on.
+    #[serde(default)]
+    pub burp_ai: bool,
     #[serde(default)]
     pub task_engine: TaskEngine,
     #[serde(default = "default_projects_dir")]

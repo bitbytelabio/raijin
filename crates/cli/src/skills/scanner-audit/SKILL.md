@@ -54,7 +54,9 @@ audit.
   traffic to the audited hosts only, until the audit ends or is deleted. A `Cookie` value sets only the
   cookies it names and keeps the request's other cookies (the Scanner's cookie payloads, CSRF and load
   balancer cookies). An audit with an auth header and no resolvable host is refused.
-- Burp's own `request_count`/status for a crawl can be unreliable (stuck at 0 on some Burp versions):
+- A crawl has no Burp status (`status` is null) and Montoya's request count for it is 0, so `request_count` is left out.
+  On the Burp release Raijin is pinned to, `ended_by` `task_state` reports the crawl's end as soon as Burp does; on
+  other releases it ends `idle`, 2 minutes after the site map stops growing.
   `scanner_task.status` also reports `sitemap_new_entries`, a heuristic based on `sitemap.query` counts;
   prefer it for judging whether a crawl is still finding new pages.
 - When Burp cannot list a task's issues, `scanner_task.issues` falls back to the site map's issues under the

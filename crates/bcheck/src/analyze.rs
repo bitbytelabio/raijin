@@ -65,6 +65,29 @@ fn unquote<'i>(pair: &Pair<'i, Rule>) -> &'i str {
     s.get(1..s.len().saturating_sub(1)).unwrap_or_default()
 }
 
+/// The target kind of a `given` clause and its text for the report.
+fn given_target(inner: Pair<'_, Rule>) -> (Target, String) {
+    match inner.as_rule() {
+        Rule::kw_response => (Target::Response, "response".to_owned()),
+        Rule::kw_request => (Target::Request, "request".to_owned()),
+        Rule::kw_host => (Target::Host, "host".to_owned()),
+        Rule::kw_path => (Target::Path, "path".to_owned()),
+        _ => {
+            let kinds: Vec<&str> = inner
+                .into_inner()
+                .filter(|p| p.as_rule() == Rule::point_kind)
+                .map(|p| p.as_str())
+                .collect();
+            let text = if kinds.is_empty() {
+                "insertion point".to_owned()
+            } else {
+                format!("{} insertion point", kinds.join(" or "))
+            };
+            (Target::Insertion, text)
+        }
+    }
+}
+
 /// Fills `report`'s summary fields; the errors and warnings come back by offset.
 pub(crate) fn analyze(file: Pair<'_, Rule>, report: &mut Report) -> Found {
     let mut found = Found::default();
@@ -100,28 +123,10 @@ pub(crate) fn analyze(file: Pair<'_, Rule>, report: &mut Report) -> Found {
                 else {
                     continue;
                 };
-                let (kind, text) = match inner.as_rule() {
-                    Rule::kw_response => (Target::Response, "response".to_owned()),
-                    Rule::kw_request => (Target::Request, "request".to_owned()),
-                    Rule::kw_host => (Target::Host, "host".to_owned()),
-                    Rule::kw_path => {
-                        path_keyword = Some(inner.clone());
-                        (Target::Path, "path".to_owned())
-                    }
-                    _ => {
-                        let kinds: Vec<&str> = inner
-                            .into_inner()
-                            .filter(|p| p.as_rule() == Rule::point_kind)
-                            .map(|p| p.as_str())
-                            .collect();
-                        let text = if kinds.is_empty() {
-                            "insertion point".to_owned()
-                        } else {
-                            format!("{} insertion point", kinds.join(" or "))
-                        };
-                        (Target::Insertion, text)
-                    }
-                };
+                if inner.as_rule() == Rule::kw_path {
+                    path_keyword = Some(inner.clone());
+                }
+                let (kind, text) = given_target(inner);
                 target = Some(kind);
                 report.given = Some(text);
             }

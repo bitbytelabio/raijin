@@ -13,9 +13,13 @@
 - A followed scan ends on `scanner_task.status`'s `state`. A followed `turbo_run.start` is started with `start_async`, so cancelling the task stops it at once. A followed scan or run is stopped a minute before the task's 6-hour TTL.
 - `webapp-testing`: SAML, OAuth and JWT move to `session-binding-tokens.md`, GraphQL, business logic and races to `object-boundary-logic.md`.
 - `cargo clippy --all-targets` builds the vendored agent-browser tests again (`src/test_utils.rs` and its dev-dependencies restored).
+- `raijin up` starts Burp with its AI features off (`user_options.ai.enabled`); `burp_ai = true` in `raijin.toml` turns them on. Applied per launch, `~/.BurpSuite` is not touched.
+- A followed crawl's status line counts new site map entries instead of Burp's requests and issues.
 
 ### Extension
 - `scanner_task.status` reports `state` (`running`/`ended`), `ended_by` (`status`: Burp's status message; `idle`: no counter moved for 2 minutes between two reads) and `idle_ms`.
+- `scanner_task.status` and `scanner_task.list` no longer make up values: `status` is null when Burp gives none (a crawl), not `running`, and a crawl's `request_count` is left out while Montoya reports 0.
+- On Burp 2026.11.3 a crawl ends as soon as Burp finishes it (`ended_by` `task_state`, read from Burp's task object), not 2 minutes later. The names are pinned to that build; on other builds crawls end `idle` as before (`docs/dev/burp-internals.md`).
 - `custom_check.bcheck_import` and `scanner.import_bcheck` declare `validate`, which the CLI gateway reads.
 - `proxy_history` takes `listener_port` and reports each item's `listener_port`, so the traffic of browser profiles that each use their own proxy listener can be told apart.
 

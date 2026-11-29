@@ -25,6 +25,9 @@ mode = "headless"
 # Burp look and feel: "dark" or "light".
 theme = "dark"
 
+# Burp's AI features (Settings > AI). Off by default; turn on to use Burp AI and the ai.* tools.
+burp_ai = false
+
 # Burp pauses its task engine when it reopens a project; "running" resumes it on `raijin up`
 # (live passive crawl fills the site map, unfinished scans continue), "paused" keeps it paused.
 task_engine = "running"
