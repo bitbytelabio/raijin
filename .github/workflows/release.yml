@@ -82,7 +82,7 @@ jobs:
 
           1. Download \`raijin-$VERSION.jar\` below (check it against the \`.sha256\` file).
           2. In Burp Suite 2026.2 or newer, running on Java 25 or newer: **Extensions → Installed → Add → Java →** select the jar.
-          3. Connect your MCP client: \`claude mcp add --transport http burpsuite http://127.0.0.1:9876/mcp\`
+          3. Connect your agent to the CLI's \`raijin mcp\` (install below): \`claude mcp add raijin -- raijin mcp --remote http://127.0.0.1:9876\`, or \`raijin init\` in a target folder registers it.
 
           CLI: \`curl -LsSf https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.sh | RAIJIN_VERSION=$VERSION sh\` (installs \`raijin\` and \`raijin.jar\` into \`~/.local/bin\`), then \`raijin init\` in your target folder (or download \`raijin-cli-$VERSION-<target>.tar.gz\` manually).
           EOF

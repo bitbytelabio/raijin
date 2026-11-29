@@ -2192,7 +2192,7 @@ impl Core {
             )
             .example(json!({"do": "burp_up"}))),
             [only] => pick(only).ok_or_else(|| {
-                ToolError::new(Code::Internal, "running instance has no MCP URL.")
+                ToolError::new(Code::Internal, "running instance has no tool API URL.")
             }),
             several => several
                 .iter()

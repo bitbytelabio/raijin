@@ -14,7 +14,7 @@ use tokio::sync::Mutex;
 
 use crate::util::truncate_utf8;
 
-/// Where to send a forwarded call: Raijin's URL (`[remote] url`, or a running instance's MCP URL);
+/// Where to send a forwarded call: Raijin's URL (`[remote] url`, or a running instance's tool API URL);
 /// [`api_base`] turns it into the tool API base (`/api/v1`).
 #[derive(Debug, Clone)]
 pub struct Endpoint {

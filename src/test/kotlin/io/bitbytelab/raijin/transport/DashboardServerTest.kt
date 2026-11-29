@@ -186,6 +186,13 @@ class DashboardServerTest {
             "[remote]\nurl = \"http://127.0.0.1:19876\"\n",
             info["remote_config"]?.jsonPrimitive?.content,
         )
+        val guarded =
+            DashboardApi.info("1.2.3", "127.0.0.1", 19878, 19876, 19877, tokenRequired = true)
+        assertEquals(
+            "[remote]\nurl = \"http://127.0.0.1:19876\"\ntoken_env = \"RAIJIN_TOKEN\"\n",
+            guarded["remote_config"]?.jsonPrimitive?.content,
+            "a CLI copying the snippet must send the token the listeners require",
+        )
     }
 
     @Test

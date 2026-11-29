@@ -148,6 +148,7 @@ class DashboardServer(
                                             port,
                                             primaryMcpPort,
                                             secondaryMcpPort,
+                                            RemoteAccess.current.authRequired,
                                         ),
                                     )
                                 }
@@ -593,6 +594,7 @@ internal object DashboardApi {
         dashboardPort: Int,
         primaryMcpPort: Int,
         secondaryMcpPort: Int,
+        tokenRequired: Boolean = false,
     ): JsonObject {
         val dashboard = dashboardUrl(host, dashboardPort)
         return buildJsonObject {
@@ -607,7 +609,10 @@ internal object DashboardApi {
             put("secondary_api_url", ConnectionInfo.apiUrl(secondaryMcpPort, host))
             put("dashboard_url", dashboard)
             put("proxy_history_url", "$dashboard/api/proxy/recent?limit=$DEFAULT_LIMIT")
-            put("remote_config", ConnectionInfo.remoteConfigToml(primaryMcpPort, host))
+            put(
+                "remote_config",
+                ConnectionInfo.remoteConfigToml(primaryMcpPort, host, tokenRequired),
+            )
         }
     }
 }
