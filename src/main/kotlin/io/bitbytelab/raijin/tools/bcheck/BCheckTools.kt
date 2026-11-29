@@ -316,9 +316,9 @@ object BCheckTools {
         server.addTool(
             name = "bcheck_list",
             description =
-                "List all BChecks that have been deployed via MCP. Returns the count and details " +
-                    "of each deployed BCheck including its ID, name, type, deployment timestamp, and a " +
-                    "preview of the script. No parameters required.",
+                "List every BCheck loaded in Burp (Raijin's and the user's), with Burp's id (burp-<n>, valid " +
+                    "until Burp restarts): name, file, loaded, whether Raijin deployed it, and a preview of the script. " +
+                    "On a Burp build without a name map (burp.internals) only the BChecks Raijin deployed are listed.",
             inputSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList()),
         ) { _ ->
             try {
@@ -334,10 +334,8 @@ object BCheckTools {
         server.addTool(
             name = "bcheck_remove",
             description =
-                "Remove a deployed BCheck from MCP tracking by its ID. The ID is returned " +
-                    "when creating or importing a BCheck. Note: this removes the BCheck from MCP tracking; " +
-                    "to fully remove it from Burp Suite, manual removal in the Burp UI may be needed. " +
-                    "Parameters: id (required, the BCheck ID from bcheck_create or bcheck_import).",
+                "Delete a BCheck from Burp (also deletes its .bcheck file) by Raijin id or burp-<n> from bcheck_list. " +
+                    "On a Burp build without a name map (burp.internals) only Raijin stops tracking it.",
             inputSchema =
                 ToolSchema(
                     properties =

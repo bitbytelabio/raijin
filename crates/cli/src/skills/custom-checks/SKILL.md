@@ -16,7 +16,7 @@ Teach Burp Scanner one new check and run it where an audit runs. A one-off test 
 | One request per host or path | BCheck `given host` / `given path` | `host_level` / `path_level` |
 | A blind effect | BCheck with `generate_collaborator_address()` and `dns interactions` | `collaborator` |
 | AND/OR condition lists or chained payload steps | script scan check | `scan-checks.md` |
-| Logic a BCheck cannot express | Bambda scan check (`SCAN_CHECK_*`) | `run {"do":"bambda_templates"}` |
+| Logic a BCheck cannot express | Bambda scan check (`SCAN_CHECK_*`) | `run {"do":"bambda.templates"}` |
 
 Prefer a BCheck: it is a plain file, the library has 260+ of them, and `bcheck_validate` checks it
 without Burp.
@@ -42,8 +42,8 @@ without Burp.
    same way.
 7. Confirm each issue with your own `http_send_request`, then
    `run {"do":"findings.add","type":"<type>","url":"<url>"}`.
-8. Remove it with `run {"do":"custom_check.bcheck_remove","id":"<id>"}` and delete it in Extensions >
-   Custom scan checks. Keep what worked with
+8. Remove it with `run {"do":"custom_check.bcheck_remove","id":"<id>"}`: it is deleted from Burp and its
+   `.bcheck` file (`removed_from_burp: true`). Keep what worked with
    `run {"do":"data_add","kind":"bcheck","name":"<name>","category":"<category>","script":"<bcheck>"}`.
 
 ## What bcheck_validate catches
@@ -66,7 +66,9 @@ It does not check Java regexes or what a check finds: the dry run and a narrow a
 - `report issue` ends the check; `report issue and continue` keeps going.
 - Use a control: `base`, or a harmless variant that must differ from the payload's answer.
 - Issues merge per check and name: one finding per URL, not one per payload.
-- BChecks need Burp Professional, and `bcheck_remove` only stops tracking; delete the check in Burp.
+- BChecks need Burp Professional. `bcheck_list` lists every BCheck in Burp (`burp-<n>` ids last until
+  Burp restarts). On a Burp build without a name map (`burp.internals`) `bcheck_remove` only stops
+  tracking (`removed_from_burp: false`); delete the check in Burp then.
 - A check runs only where an audit runs: it finds nothing on pages no audit reaches.
 
 ## Done when

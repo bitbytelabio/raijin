@@ -145,6 +145,48 @@ tasks.build {
     dependsOn(tasks.shadowJar)
 }
 
+// --- Burp internals name maps -------------------------------------------------
+// `./gradlew burpInternalsScan [-PburpJar=<burpsuite.jar>] [-PburpInternalsCheck]` finds every
+// Burp member Raijin reaches by reflection in a Burp jar, diffs it against the previous build's
+// map and writes src/main/resources/burp-internals/<build>.json (docs/dev/burp-internals.md).
+// ASM lives in this source set only and never ships in the extension jar.
+val burpInternals: SourceSet by sourceSets.creating
+
+dependencies {
+    "burpInternalsImplementation"(sourceSets.main.get().output)
+    "burpInternalsImplementation"("org.ow2.asm:asm-tree:9.11.1")
+    "burpInternalsImplementation"("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+}
+
+tasks.register<JavaExec>("burpInternalsScan") {
+    group = "burp"
+    description =
+        "Resolve Raijin's Burp internals in a burpsuite.jar and diff against the previous map"
+    classpath = burpInternals.runtimeClasspath
+    mainClass.set("io.bitbytelab.raijin.internals.scan.ScanKt")
+    maxHeapSize = "6g"
+    val jar =
+        providers
+            .gradleProperty("burpJar")
+            .orElse("/Applications/Burp Suite.app/Contents/Resources/app/burpsuite.jar")
+    val build = providers.gradleProperty("burpBuild")
+    val version = providers.gradleProperty("burpVersion")
+    args(
+        listOf(
+            "--jar",
+            jar.get(),
+            "--maps",
+            file("src/main/resources/burp-internals").path,
+            "--report",
+            layout.buildDirectory.dir("burp-internals").get().asFile.path,
+        ) +
+            (if (providers.gradleProperty("burpInternalsCheck").isPresent) listOf("--check")
+            else emptyList()) +
+            (if (build.isPresent) listOf("--build", build.get()) else emptyList()) +
+            (if (version.isPresent) listOf("--version", version.get()) else emptyList()),
+    )
+}
+
 // Convenience: copy the fat JAR to the project root for loading into Burp
 tasks.register<Copy>("copyJar") {
     dependsOn(tasks.shadowJar)

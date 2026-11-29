@@ -1,5 +1,10 @@
 package io.bitbytelab.raijin.bridge
 
+import burp.api.montoya.MontoyaApi
+import burp.api.montoya.burpsuite.BurpSuite
+import burp.api.montoya.core.Version
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -40,14 +45,31 @@ class ScanProgressTest {
     }
 
     @Test
-    fun `on a Burp build other than the pinned one the task state is not read`() {
+    fun `on a Burp build without a name map the task state is not read`() {
         val crawl =
             object {
                 @Suppress("unused") val Zs = Any()
             }
-        assertNull(BurpInternals.crawlEnded(crawl, BurpInternals.BUILD + 1))
-        assertNull(BurpInternals.crawlEnded(crawl, null))
-        // The pinned build, but objects without Burp's names: no crash, no answer.
-        assertNull(BurpInternals.crawlEnded(crawl, BurpInternals.BUILD))
+        assertNull(BurpInternals(fakeApiWithBuild(1L)).crawlEnded(crawl))
+        assertNull(BurpInternals(fakeApiWithBuild(null)).crawlEnded(crawl))
+    }
+
+    /** A MontoyaApi whose `burpSuite().version().buildNumber()` is [build] (throws when null). */
+    private fun fakeApiWithBuild(build: Long?): MontoyaApi {
+        fun <T> proxy(type: Class<T>, answer: (String) -> Any?): T =
+            type.cast(
+                Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
+                    answer(m.name)
+                },
+            )
+        val version =
+            proxy(Version::class.java) {
+                when (it) {
+                    "buildNumber" -> build ?: throw UnsupportedOperationException()
+                    else -> "1"
+                }
+            }
+        val suite = proxy(BurpSuite::class.java) { version }
+        return proxy(MontoyaApi::class.java) { suite }
     }
 }

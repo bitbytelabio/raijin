@@ -4,7 +4,7 @@ description: Use when starting any Burp task through raijin. The guide/run loop,
 ---
 # Raijin overview
 
-Raijin drives Burp Suite through three MCP tools, `guide`, `run` and `browser`; the 43 Raijin tools and the
+Raijin drives Burp Suite through three MCP tools, `guide`, `run` and `browser`; the 45 Raijin tools and the
 CLI's own lifecycle and offline history tools all run through `run`, and `browser` drives ShardBrowser profiles
 (one browser per identity, proxied through Burp). Read this first, then the playbook of the domain you work in
 (map below). Offline `.burp` review without Burp is `offline-history`; end-to-end web app testing is

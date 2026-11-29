@@ -2,11 +2,11 @@ package io.bitbytelab.raijin.bridge
 
 /**
  * Whether a scan task has ended. Montoya reports no end state: an audit's statusMessage() may say
- * so ([AuditAuthRules.isTerminalStatus]), a crawl's is not implemented (on the pinned Burp build
- * [BurpInternals] reads the crawl's task state instead), and an audit started through the API stays
- * open. So a task whose counters (requests, errors, issues, new site map entries) have not moved
- * for [IDLE_LIMIT_MS] between two status reads counts as ended too, unless Burp says it is paused
- * or waiting.
+ * so ([AuditAuthRules.isTerminalStatus]), a crawl's is not implemented (on Burp builds with a name
+ * map, [io.bitbytelab.raijin.bridge.internals.BurpInternals] reads the crawl's task state instead),
+ * and an audit started through the API stays open. So a task whose counters (requests, errors,
+ * issues, new site map entries) have not moved for [IDLE_LIMIT_MS] between two status reads counts
+ * as ended too, unless Burp says it is paused or waiting.
  */
 internal class ScanProgress(private val now: () -> Long = System::currentTimeMillis) {
     private var counters: List<Int?>? = null
@@ -28,8 +28,8 @@ internal class ScanProgress(private val now: () -> Long = System::currentTimeMil
 
         /**
          * `ended_by` for a task with [status] whose counters have been still for [idleMs], and
-         * whose Burp task state says [taskEnded] ([BurpInternals], null when unknown); null while
-         * it runs.
+         * whose Burp task state says [taskEnded] (Burp internals, null when unknown); null while it
+         * runs.
          */
         fun endedBy(status: String?, idleMs: Long, taskEnded: Boolean? = null): String? {
             val s = status?.trim().orEmpty()

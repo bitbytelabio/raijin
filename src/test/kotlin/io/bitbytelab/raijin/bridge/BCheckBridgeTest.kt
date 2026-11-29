@@ -222,7 +222,7 @@ class BCheckBridgeTest {
         }
 
     @Test
-    fun `removing a BCheck says it still runs in Burp`() {
+    fun `removing a BCheck without Burp internals says it still runs in Burp`() {
         val imported =
             stub(
                 burp.api.montoya.scanner.bchecks.BCheckImportResult::class.java,
@@ -241,11 +241,7 @@ class BCheckBridgeTest {
         assertTrue("notes" in deployed && "note" !in deployed, deployed.toString())
 
         val removed = bridge.remove(deployed.getValue("id").jsonPrimitive.content)
-        assertEquals(
-            true,
-            removed.getValue("still_active_in_burp").jsonPrimitive.content.toBoolean(),
-        )
-        assertFalse("removed_from_tracking" in removed)
+        assertEquals(false, removed.getValue("removed_from_burp").jsonPrimitive.content.toBoolean())
         assertTrue("Custom scan checks" in removed.getValue("notes").toString(), removed.toString())
     }
 

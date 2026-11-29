@@ -11,6 +11,10 @@ import burp.api.montoya.scanner.audit.issues.AuditIssue
 import burp.api.montoya.scanner.audit.issues.AuditIssueConfidence
 import burp.api.montoya.scanner.audit.issues.AuditIssueSeverity
 import burp.api.montoya.sitemap.SiteMapFilter
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
+import io.bitbytelab.raijin.bridge.internals.IssueInternals
+import io.bitbytelab.raijin.bridge.internals.SiteMapInternals
 import io.bitbytelab.raijin.core.HighlightColorName
 import io.bitbytelab.raijin.core.ProxyHistorySearch
 import io.bitbytelab.raijin.core.ServiceParts
@@ -19,7 +23,57 @@ import io.bitbytelab.raijin.safety.RequestHygiene
 import io.bitbytelab.raijin.safety.SafeRegex
 import kotlinx.serialization.json.*
 
-class SitemapBridge(private val api: MontoyaApi) {
+class SitemapBridge(
+    private val api: MontoyaApi,
+    private val internals: BurpInternals = BurpInternals(api),
+) {
+    private val tree = SiteMapInternals(api, internals)
+    private val issueStore = IssueInternals(api, internals)
+
+    /**
+     * Deletes from Burp's site map (Burp internals): every host node of [host] (any scheme and
+     * port) with all it holds, or every node whose URL starts with [prefix] with its subtree.
+     */
+    fun delete(host: String?, prefix: String?): JsonObject {
+        if ((host == null) == (prefix == null)) {
+            return buildJsonObject {
+                put("error", "pass exactly one of host or prefix")
+                put("code", "invalid_arguments")
+            }
+        }
+        return try {
+            val targets =
+                if (host != null) {
+                    val h = host.trim().lowercase()
+                    tree.hosts().filter { SiteMapInternals.hostOf(it.url) == h }
+                } else {
+                    SiteMapInternals.topmost(tree.nodes(), prefix!!)
+                }
+            if (targets.isEmpty()) {
+                return buildJsonObject {
+                    put(
+                        "error",
+                        if (host != null) "No host '$host' in the site map"
+                        else "No site map entry under '$prefix'",
+                    )
+                    put("code", "not_found")
+                }
+            }
+            val removed = targets.filter { tree.remove(it) }.map { it.url }
+            buildJsonObject {
+                if (host != null) put("host", host) else put("prefix", prefix)
+                put("deleted", removed.size)
+                putJsonArray("urls") { removed.forEach { add(it) } }
+            }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Burp refused the site map delete: $e")
+                put("code", "tool_failed")
+            }
+        }
+    }
 
     /** Default noise exclusion for [query]'s `exclude_noise` (overridable). */
     private val defaultNoisePattern =
@@ -337,6 +391,7 @@ class SitemapBridge(private val api: MontoyaApi) {
             for (issue in issues) {
                 addJsonObject {
                     put("name", issue.name())
+                    issueStore.serialOf(issue)?.let { put("serial", it.toString()) }
                     put("detail", issue.detail() ?: "")
                     put("remediation", issue.remediation() ?: "")
                     put("severity", issue.severity().toString())

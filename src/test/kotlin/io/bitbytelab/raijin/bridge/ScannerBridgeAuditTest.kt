@@ -267,7 +267,7 @@ class ScannerBridgeAuditTest {
         assertEquals("running", result.text("state"))
         assertEquals(0, result.getValue("error_count").jsonPrimitive.int)
 
-        val listed = bridge.listTasks(null).single().jsonObject
+        val listed = bridge.listTasks(null).getValue("tasks").jsonArray.single().jsonObject
         assertEquals(JsonNull, listed["status"])
         assertFalse("request_count" in listed, "$listed")
     }

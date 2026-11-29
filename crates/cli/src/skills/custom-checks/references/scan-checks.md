@@ -32,9 +32,10 @@ recorded (`url_pattern`, `in_scope_only`, `max_items`, `max_matches`).
 `scanner.import_bcheck` runs the same BCheck check as `custom_check.bcheck_import`.
 
 ## Bambdas
-`run {"do":"bambda_templates"}` gives the envelope format, known functions and locations, and starting
-templates. Then `run {"do":"bambda_import","script":"<bambda>"}` imports an envelope or a bare lambda body;
-the result carries its `id`, and importing that id again replaces it.
+`run {"do":"bambda.templates"}` gives the envelope format, known functions and locations, and starting
+templates. Then `run {"do":"bambda.import","script":"<bambda>"}` imports an envelope or a bare lambda body;
+the result carries its `id`, and importing that id again replaces it. `run {"do":"bambda.list"}` lists
+Burp's Bambda library and `run {"do":"bambda.remove","id":"<id>"}` deletes one.
 
 ## Bambda scan checks
 A Bambda with a `SCAN_CHECK_*` function and location `SCANNER` runs as a scan check, in Java, with the
@@ -49,5 +50,5 @@ Montoya API:
 | `SCAN_CHECK_ACTIVE_PER_INSERTION_POINT` | per insertion point | an `AuditResult`; builds requests with `insertionPoint.buildHttpRequestWithPayload(...)` |
 
 Import a bare body with its function and location:
-`run {"do":"bambda_import","script":"<lambda body returning an AuditResult>","name":"<name>","function":"SCAN_CHECK_ACTIVE_PER_REQUEST","location":"SCANNER"}`.
-No MCP action removes a Bambda; delete it in Burp's Bambda library.
+`run {"do":"bambda.import","script":"<lambda body returning an AuditResult>","name":"<name>","function":"SCAN_CHECK_ACTIVE_PER_REQUEST","location":"SCANNER"}`.
+Remove it with `run {"do":"bambda.remove","id":"<id>"}`.

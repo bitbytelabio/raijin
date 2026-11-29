@@ -62,6 +62,60 @@ object ProxyTools {
 
     fun register(server: Server, bridge: ProxyBridge, stateManager: StateManager) {
 
+        server.addTool(
+            name = "proxy_history_delete",
+            description =
+                "Delete Proxy HTTP history items by id (the 'id' proxy_history returns), as Burp's Delete item " +
+                    "does (Burp internals). Returns how many were deleted and the ids with no item.",
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            putJsonObject("ids") {
+                                put("type", "array")
+                                put(
+                                    "description",
+                                    "Proxy history item ids (from proxy_history or proxy_history_search)",
+                                )
+                                putJsonObject("items") { put("type", "integer") }
+                            }
+                        },
+                    required = listOf("ids"),
+                ),
+        ) { request ->
+            try {
+                val raw =
+                    request.params.arguments?.get("ids") as? JsonArray
+                        ?: return@addTool toolError(
+                            "Parameter 'ids' is required: an array of proxy history ids",
+                        )
+                val ids = raw.map {
+                    (it as? JsonPrimitive)?.intOrNull
+                        ?: return@addTool toolError(
+                            "Parameter 'ids' holds '$it', not an integer id",
+                        )
+                }
+                if (ids.isEmpty()) return@addTool toolError("Parameter 'ids' is empty")
+                toolJsonResult(bridge.deleteHistory(ids))
+            } catch (e: Exception) {
+                toolError(e.message ?: "Unknown error")
+            }
+        }
+
+        server.addTool(
+            name = "proxy_history_clear",
+            description =
+                "Clear the whole Proxy HTTP history, as Burp's Clear history does (Burp internals). Returns how many " +
+                    "items were cleared.",
+            inputSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList()),
+        ) { _ ->
+            try {
+                toolJsonResult(bridge.clearHistory())
+            } catch (e: Exception) {
+                toolError(e.message ?: "Unknown error")
+            }
+        }
+
         // ---------------------------------------------------------------
         // 1. proxy_history
         // ---------------------------------------------------------------

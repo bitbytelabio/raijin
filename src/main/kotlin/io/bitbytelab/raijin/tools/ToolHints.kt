@@ -14,7 +14,7 @@ internal object ToolHints {
         setOf(
             "proxy_history",
             "proxy_history_search",
-            "bambda_templates",
+            "tabs",
             "turbo_docs",
             "util",
             "analyze",
@@ -41,6 +41,11 @@ internal object ToolHints {
             "turbo_run",
             "autorize",
             "jwt_keys",
+            "bambda",
+            "proxy_history_edit",
+            "issue",
+            "sitemap",
+            "organizer",
         )
 
     /** May send traffic to targets outside Burp. */

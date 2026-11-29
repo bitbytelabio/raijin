@@ -144,7 +144,9 @@ class ToolExamplesTest {
          * Catalog examples that still show a `"<param>"` placeholder; lower it as real values are
          * added.
          */
-        const val MAX_PLACEHOLDER_EXAMPLES = 8
+        // bambda.import joined the bambda group: an import action is destructive, so it has no
+        // hand-picked example and shows its script as a placeholder.
+        const val MAX_PLACEHOLDER_EXAMPLES = 9
     }
 
     @Test

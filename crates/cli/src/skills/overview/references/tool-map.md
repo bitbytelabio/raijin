@@ -14,30 +14,32 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | `http_fuzz` | | Burp Intruder's attack types, clustered responses |
 | `http_race` | | Single-packet or last-byte races |
 | `http_rule` | `traffic_rule_set`, `traffic_rule_list`, `traffic_rule_remove`, `token_rule_create`, `token_rule_list`, `token_rule_remove`, `macro_set`, `macro_list`, `macro_remove`, `macro_run` | Outgoing traffic rules, session token rules, login macros |
-| `http_state` | `cookie_jar_get`, `cookie_jar_set`, `cookie_jar_delete`, `pipeline_connections` | Cookie jar, kept `http_send_pipeline` connections |
+| `http_state` | `cookie_jar_get`, `cookie_jar_set`, `cookie_jar_edit`, `cookie_jar_delete`, `cookie_jar_clear`, `pipeline_connections` | Cookie jar (edit, delete and clear through Burp internals), kept `http_send_pipeline` connections |
 
 ## Proxy (domain `proxy`)
 | Tool | Actions | What it does |
 |---|---|---|
 | `proxy_history` | | Read Proxy history, paged and filtered; `listener_port` keeps one proxy listener's traffic (one listener per browser identity) |
 | `proxy_history_search` | | Regex over Proxy history |
+| `proxy_history_edit` | `delete`, `clear` | Delete Proxy history items by id, or clear the history |
 | `proxy_annotate` | | Comment and highlight a Proxy history item |
 | `proxy_auto_auth` | | Set an auth header on every proxied request to a host pattern |
 | `proxy_intercept` | `enable`, `disable`, `status`, `hold`, `list_held`, `forward`, `drop`, `release` | Burp's Intercept switch; a hold queue to edit, forward or drop proxied messages |
 | `proxy_rule` | `set_request_rule`, `set_response_rule`, `list`, `remove` | Proxy rules: modify, drop or tag |
-| `sitemap` | `query`, `get_issues`, `add_request`, `add_issue`, `annotate` | Site map, where Raijin's own traffic lands |
-| `organizer` | `send`, `get_items`, `annotate` | Burp Organizer |
+| `sitemap` | `query`, `get_issues`, `add_request`, `add_issue`, `annotate`, `delete` | Site map, where Raijin's own traffic lands; `delete` a host or URL prefix |
+| `organizer` | `send`, `get_items`, `annotate`, `set_status`, `delete` | Burp Organizer |
 | `send_to_tool` | `repeater`, `intruder`, `intruder_positions`, `comparer`, `decoder` | Hand a request to the Burp UI |
+| `tabs` | `repeater_list`, `repeater_get` | Burp's Repeater tabs and the request in each |
 | `websocket` | `create`, `send_text`, `send_binary`, `close`, `list`, `get_messages`, `set_intercept_rule`, `wait_message`, `fuzz`, `list_intercept_rules`, `remove_intercept_rule`, `history`, `history_search` | WebSockets |
 
 ## Scanner (domain `scanner`)
 | Tool | Actions | What it does |
 |---|---|---|
 | `scanner` | `start_crawl`, `start_audit`, `get_all_issues`, `generate_report`, `create_issue`, `import_bcheck`, `register_check`, `unregister_check` | Crawls, audits, issues, reports, check registration |
-| `scanner_task` | `status`, `list`, `delete`, `add_request`, `issues` | Scan tasks |
+| `scanner_task` | `status`, `list`, `pause`, `resume`, `cancel`, `delete`, `add_request`, `issues` | Scan tasks and other Dashboard tasks (`burp-<n>`) |
+| `issue` | `delete`, `set_severity`, `set_confidence`, `mark_false_positive` | Edit or delete a scan issue by `serial` |
 | `custom_check` | `bcheck_create`, `bcheck_import`, `bcheck_list`, `bcheck_remove`, `bcheck_templates`, `bcheck_dry_run`, `scancheck_create_passive`, `scancheck_create_active`, `scancheck_list`, `scancheck_remove`, `scancheck_templates`, `scancheck_dry_run` | BChecks and script scan checks (`guide {"topic":"custom-checks"}`) |
-| `bambda_import` | | Import a Bambda |
-| `bambda_templates` | | Bambda envelope format, functions, locations, templates |
+| `bambda` | `import`, `templates`, `list`, `remove` | Import, list and remove Bambdas; envelope format, functions, locations, templates |
 
 ## Recon and authorization (domains `recon`, `authz`)
 | Tool | Actions | What it does |
@@ -60,7 +62,7 @@ Every published Raijin tool, the actions of the grouped ones and what it is for.
 | `findings` | `findings` | `add`, `list`, `remove` | Record and read results |
 | `events` | `findings` | `subscribe`, `unsubscribe`, `get`, `get_by_type`, `clear` | Raijin's event stream |
 | `log` | `findings` | `message`, `event` | Extension log and Burp's event log |
-| `burp` | `settings` | `version`, `export_project_config`, `export_user_config`, `import_project_config`, `import_user_config`, `task_engine_state`, `task_engine_set`, `command_line_args`, `shutdown`, `project_info`, `extension_info` | Burp itself |
+| `burp` | `settings` | `version`, `export_project_config`, `export_user_config`, `import_project_config`, `import_user_config`, `task_engine_state`, `task_engine_set`, `command_line_args`, `shutdown`, `project_info`, `extension_info`, `internals`, `extensions` | Burp itself; `internals` says which Burp internals work on this build |
 | `config` | `settings` | `proxy_listeners_list`, `proxy_listener_add`, `proxy_listener_remove`, `match_replace_add`, `match_replace_list`, `match_replace_remove`, `upstream_proxy_set`, `intruder_payload_processor_register` | Burp configuration |
 | `scope` | `settings` | `check`, `include`, `exclude`, `get_config`, `list`, `remove` | Target scope |
 | `persistence` | `settings` | `store`, `get`, `delete`, `list`, `preference_store`, `preference_get`, `preference_delete` | Notes kept in the Burp project |

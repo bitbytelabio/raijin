@@ -2,6 +2,9 @@ package io.bitbytelab.raijin.bridge
 
 import burp.api.montoya.MontoyaApi
 import burp.api.montoya.scanner.audit.AuditIssueHandler
+import burp.api.montoya.scanner.audit.issues.AuditIssueConfidence
+import burp.api.montoya.scanner.audit.issues.AuditIssueSeverity
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
 import io.bitbytelab.raijin.core.EnumValidation
 import io.bitbytelab.raijin.events.EventBus
 import io.bitbytelab.raijin.safety.SafeRegex
@@ -11,21 +14,21 @@ import kotlinx.serialization.json.*
 /**
  * Bridge wrapping the Montoya Scanner API (Pro only).
  *
- * All methods guard against [UnsupportedOperationException] thrown when
- * running on Burp Suite Community Edition, returning meaningful error
- * JSON instead of crashing.
+ * All methods guard against [UnsupportedOperationException] thrown when running on Burp Suite
+ * Community Edition, returning meaningful error JSON instead of crashing.
  *
- * Crawl and audit tasks are handled by [ScannerTasks], issues and reports by [ScannerIssues].
- * Scan checks are registered here, through the [CustomScanCheckManager] the `scancheck_*` tools share.
+ * Crawl and audit tasks are handled by [ScannerTasks], issues and reports by [ScannerIssues]. Scan
+ * checks are registered here, through the [CustomScanCheckManager] the `scancheck_*` tools share.
  */
 class ScannerBridge(
     private val api: MontoyaApi,
     eventBus: EventBus,
-    stateManager: StateManager
+    stateManager: StateManager,
+    internals: BurpInternals = BurpInternals(api),
 ) {
     private val checks = CustomScanCheckManager(api, stateManager)
-    private val issues = ScannerIssues(api, eventBus)
-    private val tasks = ScannerTasks(api, stateManager, issues)
+    private val issues = ScannerIssues(api, eventBus, internals)
+    private val tasks = ScannerTasks(api, stateManager, issues, internals)
 
     // ---- crawl and audit tasks ----------------------------------------------
 
@@ -33,7 +36,10 @@ class ScannerBridge(
     fun startCrawl(urls: List<String>, maxDepth: Int?, inScopeOnly: Boolean): JsonObject =
         tasks.startCrawl(urls, maxDepth, inScopeOnly)
 
-    /** Starts an audit, optionally putting an auth header on its requests; see [ScannerTasks.startAudit]. */
+    /**
+     * Starts an audit, optionally putting an auth header on its requests; see
+     * [ScannerTasks.startAudit].
+     */
     fun startAudit(
         urls: List<String>?,
         requests: List<String>?,
@@ -41,18 +47,46 @@ class ScannerBridge(
         crawlFirst: Boolean,
         insertionPointTypes: List<String>?,
         authHeaderName: String? = null,
-        authHeaderValue: String? = null
+        authHeaderValue: String? = null,
     ): JsonObject =
-        tasks.startAudit(urls, requests, auditMode, crawlFirst, insertionPointTypes, authHeaderName, authHeaderValue)
+        tasks.startAudit(
+            urls,
+            requests,
+            auditMode,
+            crawlFirst,
+            insertionPointTypes,
+            authHeaderName,
+            authHeaderValue,
+        )
 
     /** The current status of a scan task; see [ScannerTasks.getTaskStatus]. */
     fun getTaskStatus(taskId: String): JsonObject = tasks.getTaskStatus(taskId)
 
     /** All scan tasks, optionally filtered by status substring; see [ScannerTasks.listTasks]. */
-    fun listTasks(status: String?): JsonArray = tasks.listTasks(status)
+    fun listTasks(status: String?): JsonObject = tasks.listTasks(status)
 
     /** Deletes (cancels) a scan task; see [ScannerTasks.deleteTask]. */
     fun deleteTask(taskId: String): JsonObject = tasks.deleteTask(taskId)
+
+    /** Pauses a crawl or Dashboard task; see [ScannerTasks.pauseTask]. */
+    fun pauseTask(taskId: String): JsonObject = tasks.pauseTask(taskId)
+
+    /** Resumes a crawl or Dashboard task; see [ScannerTasks.resumeTask]. */
+    fun resumeTask(taskId: String): JsonObject = tasks.resumeTask(taskId)
+
+    /** Cancels a crawl or Dashboard task; see [ScannerTasks.cancelTask]. */
+    fun cancelTask(taskId: String): JsonObject = tasks.cancelTask(taskId)
+
+    /** Deletes an issue by Burp serial; see [ScannerIssues.deleteIssue]. */
+    fun deleteIssue(serial: String): JsonObject = issues.deleteIssue(serial)
+
+    /** Sets an issue's severity; see [ScannerIssues.setIssueSeverity]. */
+    fun setIssueSeverity(serial: String, severity: AuditIssueSeverity): JsonObject =
+        issues.setIssueSeverity(serial, severity)
+
+    /** Sets an issue's confidence; see [ScannerIssues.setIssueConfidence]. */
+    fun setIssueConfidence(serial: String, confidence: AuditIssueConfidence): JsonObject =
+        issues.setIssueConfidence(serial, confidence)
 
     /** Adds a base64-encoded HTTP request to an audit task; see [ScannerTasks.addRequestToTask]. */
     fun addRequestToTask(
@@ -60,7 +94,7 @@ class ScannerBridge(
         request: String,
         host: String?,
         port: Int?,
-        useTls: Boolean?
+        useTls: Boolean?,
     ): JsonObject = tasks.addRequestToTask(taskId, request, host, port, useTls)
 
     /** Issues found by an audit task; see [ScannerTasks.getTaskIssues]. */
@@ -73,15 +107,17 @@ class ScannerBridge(
         urlPrefix: String?,
         severity: String?,
         confidence: String?,
-        maxResults: Int?
+        maxResults: Int?,
     ): JsonObject = issues.getAllIssues(urlPrefix, severity, confidence, maxResults)
 
-    /** Writes an HTML or XML report under the reports directory; see [ScannerIssues.generateReport]. */
+    /**
+     * Writes an HTML or XML report under the reports directory; see [ScannerIssues.generateReport].
+     */
     fun generateReport(
         format: String,
         urlPrefix: String?,
         severityFilter: List<String>?,
-        outputPath: String
+        outputPath: String,
     ): JsonObject = issues.generateReport(format, urlPrefix, severityFilter, outputPath)
 
     /** Files a custom issue in the site map; see [ScannerIssues.createCustomIssue]. */
@@ -93,8 +129,18 @@ class ScannerBridge(
         confidence: String,
         url: String,
         request: String?,
-        response: String?
-    ): JsonObject = issues.createCustomIssue(name, detail, remediation, severity, confidence, url, request, response)
+        response: String?,
+    ): JsonObject =
+        issues.createCustomIssue(
+            name,
+            detail,
+            remediation,
+            severity,
+            confidence,
+            url,
+            request,
+            response,
+        )
 
     /** The handler that emits "scanner.issue" events; see [ScannerIssues.createIssueHandler]. */
     fun createIssueHandler(): AuditIssueHandler = issues.createIssueHandler()
@@ -138,11 +184,11 @@ class ScannerBridge(
     }
 
     /**
-     * Registers a scan check that pattern-matches responses and, when active, the responses to
-     * its payloads. It runs on the same engine as the `scancheck_*` checks
-     * ([CustomScanCheckManager]): a passive check reports when the body regex or the header regex
-     * matches; an active check reports when a payload makes the body regex match and the response
-     * to the unmodified request does not.
+     * Registers a scan check that pattern-matches responses and, when active, the responses to its
+     * payloads. It runs on the same engine as the `scancheck_*` checks ([CustomScanCheckManager]):
+     * a passive check reports when the body regex or the header regex matches; an active check
+     * reports when a payload makes the body regex match and the response to the unmodified request
+     * does not.
      *
      * @param checkName Name of the registration; registering it again replaces the check.
      * @param checkType "passive", "active" or "both".
@@ -154,7 +200,8 @@ class ScannerBridge(
      * @param passiveResponseMatch Regex to match against response body (passive checks).
      * @param passiveHeaderMatch Regex to match against response headers (passive checks).
      * @param activePayloads List of payload strings to inject (active checks).
-     * @param activeResponseMatch Regex to match in the response after payload injection (active checks).
+     * @param activeResponseMatch Regex to match in the response after payload injection (active
+     *   checks).
      * @return JSON object confirming registration.
      */
     fun registerScanCheck(
@@ -168,13 +215,23 @@ class ScannerBridge(
         passiveResponseMatch: String?,
         passiveHeaderMatch: String?,
         activePayloads: List<String>?,
-        activeResponseMatch: String?
+        activeResponseMatch: String?,
     ): JsonObject {
         return try {
-            val definition = legacyCheckDefinition(
-                checkName, checkType, issueName, severity, confidence, detail, remediation,
-                passiveResponseMatch, passiveHeaderMatch, activePayloads, activeResponseMatch
-            )
+            val definition =
+                legacyCheckDefinition(
+                    checkName,
+                    checkType,
+                    issueName,
+                    severity,
+                    confidence,
+                    detail,
+                    remediation,
+                    passiveResponseMatch,
+                    passiveHeaderMatch,
+                    activePayloads,
+                    activeResponseMatch,
+                )
             val (check, replaced) = checks.register(definition)
             buildJsonObject {
                 put("registered", true)
@@ -201,8 +258,7 @@ class ScannerBridge(
      * @return JSON object confirming removal or reporting an error.
      */
     fun unregisterScanCheck(checkName: String): JsonObject {
-        val check = checks.find(checkName)
-            ?: return errorJson("Scan check not found: $checkName")
+        val check = checks.find(checkName) ?: return errorJson("Scan check not found: $checkName")
 
         return try {
             checks.remove(check)
@@ -235,19 +291,23 @@ class ScannerBridge(
             ScannerTasks.targetPrefixes(urls, rawRequests)
 
         /** See [ScannerTasks.origin]. */
-        internal fun origin(scheme: String, authority: String): String = ScannerTasks.origin(scheme, authority)
+        internal fun origin(scheme: String, authority: String): String =
+            ScannerTasks.origin(scheme, authority)
 
         /** See [ScannerIssues.decodeMessagePayload]. */
-        internal fun decodeMessagePayload(payload: String): ByteArray = ScannerIssues.decodeMessagePayload(payload)
+        internal fun decodeMessagePayload(payload: String): ByteArray =
+            ScannerIssues.decodeMessagePayload(payload)
 
         /** See [ScannerIssues.looksLikeBase64]. */
         internal fun looksLikeBase64(s: String): Boolean = ScannerIssues.looksLikeBase64(s)
 
         /**
-         * The `scanner_register_check` parameters as a [CheckDefinition]: the passive regexes become
-         * conditions joined by OR, and each payload an optional step whose response body must match.
+         * The `scanner_register_check` parameters as a [CheckDefinition]: the passive regexes
+         * become conditions joined by OR, and each payload an optional step whose response body
+         * must match.
          *
-         * @throws InvalidCheckException when a value is invalid or the chosen type lacks its parameters.
+         * @throws InvalidCheckException when a value is invalid or the chosen type lacks its
+         *   parameters.
          */
         internal fun legacyCheckDefinition(
             checkName: String,
@@ -271,34 +331,48 @@ class ScannerBridge(
 
             fun regexOn(location: String, param: String, pattern: String?): CheckCondition? {
                 if (pattern == null) return null
-                if (pattern.isEmpty()) throw InvalidCheckException("$param is empty; an empty regex matches every response")
+                if (pattern.isEmpty())
+                    throw InvalidCheckException(
+                        "$param is empty; an empty regex matches every response",
+                    )
                 SafeRegex.validate(pattern, ignoreCase = true)?.let {
                     throw InvalidCheckException("Invalid $param regex: $it")
                 }
                 return CheckCondition(location, pattern, "matches")
             }
 
-            val passiveConditions = if (type == "active") emptyList<CheckCondition>() else listOfNotNull(
-                regexOn("response_body", "passive_response_match", passiveResponseMatch),
-                regexOn("response_headers", "passive_header_match", passiveHeaderMatch),
-            )
+            val passiveConditions =
+                if (type == "active") emptyList<CheckCondition>()
+                else
+                    listOfNotNull(
+                        regexOn("response_body", "passive_response_match", passiveResponseMatch),
+                        regexOn("response_headers", "passive_header_match", passiveHeaderMatch),
+                    )
             val activeMatch =
-                if (type == "passive") null else regexOn("response_body", "active_response_match", activeResponseMatch)
+                if (type == "passive") null
+                else regexOn("response_body", "active_response_match", activeResponseMatch)
             val payloads = if (type == "passive") emptyList<String>() else activePayloads.orEmpty()
-            val activeSteps = if (activeMatch == null || payloads.isEmpty()) null else payloads.map {
-                ActiveStep(it, listOf(activeMatch), stopIfNoMatch = false)
-            }
+            val activeSteps =
+                if (activeMatch == null || payloads.isEmpty()) null
+                else
+                    payloads.map {
+                        ActiveStep(it, listOf(activeMatch), stopIfNoMatch = false)
+                    }
 
             if (type == "passive" && passiveConditions.isEmpty()) {
-                throw InvalidCheckException("A passive check needs passive_response_match and/or passive_header_match")
+                throw InvalidCheckException(
+                    "A passive check needs passive_response_match and/or passive_header_match",
+                )
             }
             if (type == "active" && activeSteps == null) {
-                throw InvalidCheckException("An active check needs active_payloads and active_response_match")
+                throw InvalidCheckException(
+                    "An active check needs active_payloads and active_response_match",
+                )
             }
             if (passiveConditions.isEmpty() && activeSteps == null) {
                 throw InvalidCheckException(
                     "check_type 'both' needs passive_response_match / passive_header_match, " +
-                        "or active_payloads with active_response_match"
+                        "or active_payloads with active_response_match",
                 )
             }
 
@@ -310,7 +384,10 @@ class ScannerBridge(
                 remediation = remediation,
                 severity = ScanCheckLogic.severity(severity, "issue_severity"),
                 confidence = ScanCheckLogic.confidence(confidence, "issue_confidence"),
-                passive = passiveConditions.takeIf { it.isNotEmpty() }?.let { PassiveRule(it, MatchMode.ANY) },
+                passive =
+                    passiveConditions
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { PassiveRule(it, MatchMode.ANY) },
                 active = activeSteps,
             )
         }

@@ -187,15 +187,16 @@ Raijin exposes about **45 MCP tools** over 200+ operations. Frequently used tool
 | Tool | What it does |
 |---|---|
 | `scanner` | Start crawls and audits (an optional auth header applies to the audited hosts only, until the audit ends), read issues, generate reports, register checks. |
-| `scanner_task` | Status, list, delete running scan tasks; add requests; read their issues. |
-| `custom_check` | BChecks and passive/active scan checks: create from a template, import, dry-run against proxy history, list, remove. |
+| `scanner_task` | Status, list, pause, resume, cancel, delete scan tasks, also Dashboard tasks started in Burp; add requests; read their issues. |
+| `custom_check` | BChecks and passive/active scan checks: create from a template, import, dry-run against proxy history, list every BCheck in Burp, remove (from Burp too). |
 | `recon` | JS endpoints and source maps, calibrated content discovery, fingerprinting, parameter mining. `param_mine` checks reflection or behaviour changes (`mode=diff`) in the query, body, JSON body, cookies or headers, many names per request, with Param Miner's wordlists when no candidates are given. |
 | `probe` | Guided probes: `cors`, `cache` (web cache poisoning and deception), `graphql`, `injection`, `access_control`, `idor`, `jwt`. See [GraphQL](#graphql) for the GraphQL modes. |
 | `auth_diff` | Send the same request at different auth levels (admin, user, none) and compare responses; each level reports the headers it sent. |
 | `autorize` | Live access-control tap: replay matching proxied requests under other identities and flag mismatches (`set_rule`, `list_rules`, `remove_rule`, `list_matches`, `clear_matches`). |
 | `analyze` | Offline analysis: parse requests/responses, reflections, parameters, insertion points, diffs, keywords, passive intel. |
 | `api_import_openapi` | Import an OpenAPI 3.0/3.1 or Swagger 2.0 document (JSON or YAML): build example requests (parameters, JSON/form/multipart/XML bodies), optionally send them and add them to scope and the site map; reports the security schemes each operation expects. |
-| `bambda_import`, `bambda_templates` | Import a `.bambda` file into Burp; the envelope format, known functions and starting templates. |
+| `bambda` | Import a `.bambda` file into Burp; the envelope format, known functions and starting templates; list and remove Bambdas in Burp's library. |
+| `issue` | Delete a scan issue, set its severity or confidence, mark it a false positive (by the `serial` issue lists report). |
 | `collaborator` | Collaborator clients (kept across reloads), payloads, polling with a `since` cursor. |
 
 </details>
@@ -206,14 +207,16 @@ Raijin exposes about **45 MCP tools** over 200+ operations. Frequently used tool
 | Tool | What it does |
 |---|---|
 | `scope` | Check a URL, include/exclude, list and remove rules. |
-| `sitemap` | Query the site map, read issues, add requests or issues, annotate. |
+| `sitemap` | Query the site map, read issues, add requests or issues, annotate, delete a host or a URL prefix. |
 | `send_to_tool` | Send a request to Repeater, Intruder (with positions), Comparer or Decoder. |
-| `organizer` | Send items to Organizer, read them back, annotate. |
+| `tabs` | List Burp's Repeater tabs and read the request in one. |
+| `proxy_history_edit` | Delete Proxy HTTP history items by id, or clear the history. |
+| `organizer` | Send items to Organizer, read them back, annotate, set status, delete. |
 | `findings` | Record, list and remove findings during testing (kept per Burp project). |
 | `config` | Proxy listeners, match/replace rules, upstream proxy, Intruder payload processors. |
 | `persistence` | Key/value storage in the Burp project, plus string user preferences. |
 | `events` | Subscribe to and read the event feed. |
-| `burp` | Version, project and extension info, config import/export, task engine, shutdown. |
+| `burp` | Version, project and extension info, installed extensions, config import/export, task engine, shutdown, Burp internals status (`internals`). |
 | `ai` | Burp AI status and prompts. |
 | `log` | Write to the Raijin log and activity feed. |
 | `util` | URL/Base64/HTML encoding, hashing, compression, random data, JWT decode, smart decode. |

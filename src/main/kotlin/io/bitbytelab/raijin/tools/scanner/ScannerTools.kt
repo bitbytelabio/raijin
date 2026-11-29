@@ -1,7 +1,9 @@
 package io.bitbytelab.raijin.tools.scanner
 
-import io.bitbytelab.raijin.bridge.BurpInternals
+import burp.api.montoya.scanner.audit.issues.AuditIssueConfidence
+import burp.api.montoya.scanner.audit.issues.AuditIssueSeverity
 import io.bitbytelab.raijin.bridge.ScannerBridge
+import io.bitbytelab.raijin.core.EnumValidation
 import io.bitbytelab.raijin.core.asClampedInt
 import io.bitbytelab.raijin.core.asLongSafe
 import io.bitbytelab.raijin.core.asStringList
@@ -25,6 +27,10 @@ object ScannerTools {
 
     private val SEVERITIES = listOf("high", "medium", "low", "information")
     private val CONFIDENCES = listOf("certain", "firm", "tentative")
+
+    /** Severities and confidences an existing issue can be set to (issue.*). */
+    private val ISSUE_SEVERITIES = setOf("HIGH", "MEDIUM", "LOW", "INFORMATION")
+    private val ISSUE_CONFIDENCES = setOf("CERTAIN", "FIRM", "TENTATIVE")
 
     fun register(server: Server, bridge: ScannerBridge, stateManager: StateManager) {
 
@@ -199,11 +205,12 @@ object ScannerTools {
                 "Get the current status of a scanner task including request count, error count, and issue count. " +
                     "For an audit started with an auth header it also says whether the auth rule is still in place. " +
                     "state is running or ended; ended_by says why: Burp's status message (status), Burp's own task " +
-                    "state for a crawl (task_state, read from Burp internals on Burp ${BurpInternals.VERSION} only), or no " +
+                    "state for a crawl (task_state, read from Burp internals on Burp builds Raijin has a name map for, see burp.internals), or no " +
                     "change in request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya " +
                     "reports no end state of its own and a crawl has no status message; a paused or waiting task stays running. " +
                     "status is null when Burp gives none (a crawl); a crawl's request_count is left out while Burp " +
-                    "reports 0, see sitemap_new_entries.",
+                    "reports 0, see sitemap_new_entries. A burp-<n> id from scanner_task.list gives that Dashboard " +
+                    "task's type, name and state (Burp internals).",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -234,7 +241,9 @@ object ScannerTools {
         server.addTool(
             name = "scanner_task_list",
             description =
-                "List all scanner tasks (crawl and audit), optionally filtered by status.",
+                "List Raijin's scanner tasks (crawl and audit; a crawl with its Dashboard id burp_task_id), then " +
+                    "every other Burp Dashboard task as burp-<n> with its type, name and state (running, paused, " +
+                    "finished, cancelled; Burp internals). Optionally filtered by status.",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -243,7 +252,7 @@ object ScannerTools {
                                 put("type", "string")
                                 put(
                                     "description",
-                                    "Keep tasks whose status message contains this text (case-insensitive)",
+                                    "Keep tasks whose status message (Raijin's tasks) or state (other Dashboard tasks) contains this text (case-insensitive)",
                                 )
                             }
                         },
@@ -252,14 +261,7 @@ object ScannerTools {
         ) { request ->
             try {
                 val args = request.params.arguments ?: emptyMap()
-                val tasks = bridge.listTasks(args.text("status"))
-
-                toolJsonResult(
-                    buildJsonObject {
-                        put("task_count", tasks.size)
-                        put("tasks", tasks)
-                    },
-                )
+                toolJsonResult(bridge.listTasks(args.text("status")))
             } catch (e: Exception) {
                 toolError(e.message ?: "Unknown error")
             }
@@ -271,7 +273,8 @@ object ScannerTools {
         server.addTool(
             name = "scanner_task_delete",
             description =
-                "Cancel and delete a scanner task by its task ID. An audit's auth header rule is removed with it.",
+                "Cancel and delete a scanner task by its task ID. An audit's auth header rule is removed with it. " +
+                    "A burp-<n> id from scanner_task.list deletes that Dashboard task (Burp internals).",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -293,6 +296,147 @@ object ScannerTools {
                 toolJsonResult(bridge.deleteTask(taskId))
             } catch (e: Exception) {
                 toolError(e.message ?: "Unknown error")
+            }
+        }
+
+        fun serialProperty(b: JsonObjectBuilder) =
+            b.putJsonObject("serial") {
+                put("type", "string")
+                put("description", "Issue serial from scanner.get_all_issues or sitemap.get_issues")
+            }
+
+        fun issueTool(
+            name: String,
+            description: String,
+            extra: JsonObjectBuilder.() -> Unit,
+            required: List<String>,
+            run: (String, Map<String, JsonElement>) -> JsonObject,
+        ) {
+            server.addTool(
+                name = name,
+                description = "$description (Burp internals)",
+                inputSchema =
+                    ToolSchema(
+                        properties =
+                            buildJsonObject {
+                                serialProperty(this)
+                                extra()
+                            },
+                        required = listOf("serial") + required,
+                    ),
+            ) { request ->
+                try {
+                    val args = request.params.arguments ?: emptyMap()
+                    val serial =
+                        args.text("serial")
+                            ?: return@addTool toolError("Parameter 'serial' is required")
+                    toolJsonResult(run(serial, args))
+                } catch (e: Exception) {
+                    toolError(e.message ?: "Unknown error")
+                }
+            }
+        }
+
+        issueTool(
+            "issue_delete",
+            "Delete a scan issue from the project, as the issue's Delete action in Burp does",
+            {},
+            emptyList(),
+        ) { serial, _ ->
+            bridge.deleteIssue(serial)
+        }
+
+        issueTool(
+            "issue_set_severity",
+            "Set a scan issue's severity; returns the issue's severity and confidence after",
+            {
+                putJsonObject("severity") {
+                    put("type", "string")
+                    putJsonArray("enum") { ISSUE_SEVERITIES.forEach { add(it) } }
+                    put("description", "New severity")
+                }
+            },
+            listOf("severity"),
+        ) { serial, args ->
+            val severity = args.text("severity")?.trim()?.uppercase()
+            EnumValidation.error(severity, ISSUE_SEVERITIES, "severity")?.let {
+                return@issueTool it
+            }
+            bridge.setIssueSeverity(serial, AuditIssueSeverity.valueOf(severity!!))
+        }
+
+        issueTool(
+            "issue_set_confidence",
+            "Set a scan issue's confidence; returns the issue's severity and confidence after",
+            {
+                putJsonObject("confidence") {
+                    put("type", "string")
+                    putJsonArray("enum") { ISSUE_CONFIDENCES.forEach { add(it) } }
+                    put("description", "New confidence")
+                }
+            },
+            listOf("confidence"),
+        ) { serial, args ->
+            val confidence = args.text("confidence")?.trim()?.uppercase()
+            EnumValidation.error(confidence, ISSUE_CONFIDENCES, "confidence")?.let {
+                return@issueTool it
+            }
+            bridge.setIssueConfidence(serial, AuditIssueConfidence.valueOf(confidence!!))
+        }
+
+        issueTool(
+            "issue_mark_false_positive",
+            "Mark a scan issue as a false positive (its severity becomes FALSE_POSITIVE)",
+            {},
+            emptyList(),
+        ) { serial, _ ->
+            bridge.setIssueSeverity(serial, AuditIssueSeverity.FALSE_POSITIVE)
+        }
+
+        for ((verb, what, call) in
+            listOf(
+                Triple(
+                    "pause",
+                    "Pause a running task; a paused one stays paused, an ended one is an error.",
+                    bridge::pauseTask,
+                ),
+                Triple(
+                    "resume",
+                    "Resume a paused task; one that is not paused is left as it is.",
+                    bridge::resumeTask,
+                ),
+                Triple(
+                    "cancel",
+                    "Cancel a task as the Dashboard does; an ended task is left as it is.",
+                    bridge::cancelTask,
+                ),
+            )) {
+            server.addTool(
+                name = "scanner_task_$verb",
+                description =
+                    "$what task_id is a Raijin crawl id or burp-<n> from scanner_task.list (Burp internals). Burp " +
+                        "gives Raijin no handle on an audit's Dashboard task: use its burp-<n> id. Returns the task's state after.",
+                inputSchema =
+                    ToolSchema(
+                        properties =
+                            buildJsonObject {
+                                putJsonObject("task_id") {
+                                    put("type", "string")
+                                    put("description", "Raijin crawl id or burp-<n>")
+                                }
+                            },
+                        required = listOf("task_id"),
+                    ),
+            ) { request ->
+                try {
+                    val args = request.params.arguments ?: emptyMap()
+                    val taskId =
+                        args.text("task_id")
+                            ?: return@addTool toolError("Parameter 'task_id' is required")
+                    toolJsonResult(call(taskId))
+                } catch (e: Exception) {
+                    toolError(e.message ?: "Unknown error")
+                }
             }
         }
 

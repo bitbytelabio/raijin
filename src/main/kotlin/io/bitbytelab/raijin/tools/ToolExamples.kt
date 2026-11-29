@@ -15,13 +15,13 @@ import kotlinx.serialization.json.putJsonArray
  * (proxy_annotate, log.message, send_to_tool.*, scope.include, findings.add, persistence.store,
  * config.*_add/_set/_register, custom_check.*_create*, http_rule.*_create/_set,
  * http_state.cookie_jar_set, organizer.send, sitemap.add_*, scanner.create_issue,
- * scanner.register_check, scanner_task.add_request, turbo_run.save_to_organizer, bambda_import,
- * api_import_openapi, proxy_auto_auth) or send traffic (http_send_request, http_send_raw_bytes,
- * http_send_pipeline, http_fuzz, http_race, recon.fingerprint, probe.*, turbo_run.start,
- * scanner.start_crawl, websocket.*) to example.com. None removes or stops anything
- * (ToolExamplesTest). Keyed by `tool` or `tool.action`; the arguments leave out `action`. A tool or
- * action without an entry gets [ToolArgs.example]'s placeholders; an entry that does not fit the
- * published schema is not used ([ToolArgs.fits]).
+ * scanner.register_check, scanner_task.add_request, turbo_run.save_to_organizer,
+ * http_state.cookie_jar_edit, api_import_openapi, proxy_auto_auth) or send traffic
+ * (http_send_request, http_send_raw_bytes, http_send_pipeline, http_fuzz, http_race,
+ * recon.fingerprint, probe.*, turbo_run.start, scanner.start_crawl, websocket.*) to example.com.
+ * None removes or stops anything (ToolExamplesTest). Keyed by `tool` or `tool.action`; the
+ * arguments leave out `action`. A tool or action without an entry gets [ToolArgs.example]'s
+ * placeholders; an entry that does not fit the published schema is not used ([ToolArgs.fits]).
  */
 internal object ToolExamples {
 
@@ -70,6 +70,10 @@ internal object ToolExamples {
             "custom_check" to mapOf("id" to "custom_check.bcheck_list"),
             "persistence" to mapOf("key" to "persistence.list"),
             "proxy_annotate" to mapOf("id" to "proxy_history"),
+            "proxy_history_edit" to mapOf("ids" to "proxy_history"),
+            "bambda" to mapOf("id" to "bambda.list"),
+            "issue" to mapOf("serial" to "sitemap.get_issues"),
+            "tabs" to mapOf("tab" to "tabs.repeater_list"),
         )
 
     /** Actions where a param that is an id elsewhere in the tool names something new. */
@@ -125,7 +129,11 @@ internal object ToolExamples {
                     put("id", 1)
                     put("comment", "checked")
                 },
-            "bambda_templates" to EMPTY,
+            "bambda.templates" to EMPTY,
+            "bambda.list" to EMPTY,
+            "burp.internals" to EMPTY,
+            "burp.extensions" to EMPTY,
+            "tabs.repeater_list" to EMPTY,
             "sitemap.query" to
                 buildJsonObject {
                     put("url_prefix", "https://example.com/")
@@ -462,6 +470,14 @@ internal object ToolExamples {
                     put("value", "test")
                     put("domain", "example.com")
                 },
+            "http_state.cookie_jar_edit" to
+                buildJsonObject {
+                    put("name", "session")
+                    put("domain", "example.com")
+                    put("new_value", "x")
+                },
+            "issue.set_severity" to buildJsonObject { put("severity", "LOW") },
+            "issue.set_confidence" to buildJsonObject { put("confidence", "TENTATIVE") },
             "organizer.send" to target(ROOT_REQUEST),
             "send_to_tool.intruder" to target(ROOT_REQUEST),
             "sitemap.add_request" to target(ROOT_REQUEST) { put("response", RESPONSE) },
@@ -530,11 +546,6 @@ internal object ToolExamples {
                             "\"servers\":[{\"url\":\"https://example.com\"}],\"paths\":{\"/health\":" +
                             "{\"get\":{\"responses\":{\"200\":{\"description\":\"ok\"}}}}}}",
                     )
-                },
-            "bambda_import" to
-                buildJsonObject {
-                    put("script", "return requestResponse.request().url().contains(\"/api/\");")
-                    put("name", "API requests")
                 },
             "http_fuzz" to
                 buildJsonObject {

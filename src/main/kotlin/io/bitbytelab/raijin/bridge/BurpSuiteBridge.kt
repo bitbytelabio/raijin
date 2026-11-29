@@ -3,13 +3,59 @@ package io.bitbytelab.raijin.bridge
 import burp.api.montoya.MontoyaApi
 import burp.api.montoya.burpsuite.ShutdownOptions
 import burp.api.montoya.burpsuite.TaskExecutionEngine
+import io.bitbytelab.raijin.bridge.internals.AnchorKey
+import io.bitbytelab.raijin.bridge.internals.BCheckInternals
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
 import kotlinx.serialization.json.*
 
-class BurpSuiteBridge(private val api: MontoyaApi) {
+class BurpSuiteBridge(
+    private val api: MontoyaApi,
+    private val internals: BurpInternals = BurpInternals(api),
+) {
 
     /**
-     * Returns version information about the running Burp Suite instance.
+     * `burp.internals`: the running build, its name map and each anchor's state; see
+     * [BurpInternals.status].
      */
+    fun internals(): JsonObject = internals.status()
+
+    /**
+     * `burp.extensions`: every extension in Extensions > Installed (Burp internals), Raijin
+     * included.
+     */
+    fun extensions(): JsonObject =
+        try {
+            val manager = BCheckInternals(api, internals).extensionManager()
+            val all =
+                ArrayList(internals.call(manager, AnchorKey.EXTENSIONS_LIST) as List<*>)
+                    .filterNotNull()
+            buildJsonObject {
+                put("count", all.size)
+                putJsonArray("extensions") {
+                    all.forEach { e ->
+                        addJsonObject {
+                            put("name", internals.call(e, AnchorKey.EXTENSION_NAME) as String?)
+                            put(
+                                "type",
+                                (internals.call(e, AnchorKey.EXTENSION_TYPE) as Enum<*>?)?.name,
+                            )
+                            put("file", internals.read(e, AnchorKey.EXTENSION_FILE) as String?)
+                            put("loaded", internals.call(e, AnchorKey.EXTENSION_LOADED) as Boolean)
+                        }
+                    }
+                }
+            }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Failed to list extensions: $e")
+                put("code", "tool_failed")
+            }
+        }
+
+    /** Returns version information about the running Burp Suite instance. */
     fun getVersion(): JsonObject {
         val suite = api.burpSuite()
         val version = suite.version()
@@ -26,8 +72,8 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
     /**
      * Exports project-level configuration as JSON.
      *
-     * @param paths Optional list of configuration paths to export. If empty,
-     *              exports all project options.
+     * @param paths Optional list of configuration paths to export. If empty, exports all project
+     *   options.
      * @return The JSON configuration string.
      */
     fun exportProjectConfig(paths: List<String>): String {
@@ -41,8 +87,8 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
     /**
      * Exports user-level configuration as JSON.
      *
-     * @param paths Optional list of configuration paths to export. If empty,
-     *              exports all user options.
+     * @param paths Optional list of configuration paths to export. If empty, exports all user
+     *   options.
      * @return The JSON configuration string.
      */
     fun exportUserConfig(paths: List<String>): String {
@@ -81,10 +127,7 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
         }
     }
 
-    /**
-     * Returns the current state of the task execution engine
-     * (RUNNING or PAUSED).
-     */
+    /** Returns the current state of the task execution engine (RUNNING or PAUSED). */
     fun getTaskEngineState(): JsonObject {
         val state = api.burpSuite().taskExecutionEngine().getState()
         return buildJsonObject {
@@ -100,13 +143,15 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
      */
     fun setTaskEngineState(state: String): JsonObject {
         val engine = api.burpSuite().taskExecutionEngine()
-        val targetState = when (state.lowercase()) {
-            "running" -> TaskExecutionEngine.TaskExecutionEngineState.RUNNING
-            "paused" -> TaskExecutionEngine.TaskExecutionEngineState.PAUSED
-            else -> throw IllegalArgumentException(
-                "Invalid state: '$state'. Must be 'running' or 'paused'."
-            )
-        }
+        val targetState =
+            when (state.lowercase()) {
+                "running" -> TaskExecutionEngine.TaskExecutionEngineState.RUNNING
+                "paused" -> TaskExecutionEngine.TaskExecutionEngineState.PAUSED
+                else ->
+                    throw IllegalArgumentException(
+                        "Invalid state: '$state'. Must be 'running' or 'paused'.",
+                    )
+            }
         engine.setState(targetState)
         return buildJsonObject {
             put("status", "updated")
@@ -114,9 +159,7 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
         }
     }
 
-    /**
-     * Returns the command line arguments that were passed to Burp Suite.
-     */
+    /** Returns the command line arguments that were passed to Burp Suite. */
     fun getCommandLineArgs(): JsonObject {
         val args = api.burpSuite().commandLineArguments()
         return buildJsonObject {
@@ -148,9 +191,13 @@ class BurpSuiteBridge(private val api: MontoyaApi) {
     }
 
     /**
-     * Operator preference (Burp pref `mcp_allow_destructive`) gating destructive
-     * tools. The agent cannot set it. Defaults to false (destructive tools blocked).
+     * Operator preference (Burp pref `mcp_allow_destructive`) gating destructive tools. The agent
+     * cannot set it. Defaults to false (destructive tools blocked).
      */
     fun destructiveAllowed(): Boolean =
-        try { api.persistence().preferences().getBoolean("mcp_allow_destructive") ?: false } catch (_: Exception) { false }
+        try {
+            api.persistence().preferences().getBoolean("mcp_allow_destructive") ?: false
+        } catch (_: Exception) {
+            false
+        }
 }

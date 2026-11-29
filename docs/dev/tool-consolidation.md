@@ -1,8 +1,8 @@
 # Tool consolidation
 
-Raijin folds families of tools into one tool with an `action` parameter (`tools/ToolConsolidation.kt`): 27 grouped tools and 16 tools kept as they are, 43 in all, over 200 operations. The old per-operation names are not on the server any more, but the Activity tab and the audit log still record each call under its member name (the left column below), so this table also reads those records.
+Raijin folds families of tools into one tool with an `action` parameter (`tools/ToolConsolidation.kt`): 31 grouped tools and 14 tools kept as they are, 45 in all, over 200 operations. The old per-operation names are not on the server any more, but the Activity tab and the audit log still record each call under its member name (the left column below), so this table also reads those records.
 
-Tools kept as they are: `http_send_request`, `http_send_requests_parallel`, `http_send_request_chain`, `http_send_raw_bytes`, `http_send_pipeline`, `http_fuzz`, `http_race`, `proxy_history`, `proxy_history_search`, `proxy_annotate`, `proxy_auto_auth`, `auth_diff`, `api_import_openapi`, `bambda_import`, `bambda_templates`, `jwt_keys`.
+Tools kept as they are: `http_send_request`, `http_send_requests_parallel`, `http_send_request_chain`, `http_send_raw_bytes`, `http_send_pipeline`, `http_fuzz`, `http_race`, `proxy_history`, `proxy_history_search`, `proxy_annotate`, `proxy_auto_auth`, `auth_diff`, `api_import_openapi`, `jwt_keys`.
 
 Adding a tool: register it in its `tools/<area>/*Tools.kt`, then list it in a group of `ToolConsolidation.GROUPS` (as an action) or in `KEEP`. `ToolConsolidationTest` fails for a tool that is in neither.
 
@@ -51,6 +51,10 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `autorize_list_rules` | `autorize` | `list_rules` |
 | `autorize_remove_rule` | `autorize` | `remove_rule` |
 | `autorize_set_rule` | `autorize` | `set_rule` |
+| `bambda_import` | `bambda` | `import` |
+| `bambda_list` | `bambda` | `list` |
+| `bambda_remove` | `bambda` | `remove` |
+| `bambda_templates` | `bambda` | `templates` |
 | `bcheck_create` | `custom_check` | `bcheck_create` |
 | `bcheck_dry_run` | `custom_check` | `bcheck_dry_run` |
 | `bcheck_import` | `custom_check` | `bcheck_import` |
@@ -60,8 +64,10 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `burp_command_line_args` | `burp` | `command_line_args` |
 | `burp_export_project_config` | `burp` | `export_project_config` |
 | `burp_export_user_config` | `burp` | `export_user_config` |
+| `burp_extensions` | `burp` | `extensions` |
 | `burp_import_project_config` | `burp` | `import_project_config` |
 | `burp_import_user_config` | `burp` | `import_user_config` |
+| `burp_internals` | `burp` | `internals` |
 | `burp_shutdown` | `burp` | `shutdown` |
 | `burp_task_engine_set` | `burp` | `task_engine_set` |
 | `burp_task_engine_state` | `burp` | `task_engine_state` |
@@ -98,7 +104,9 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `graphql_probe` | `probe` | `graphql` |
 | `http_analyze_keywords` | `analyze` | `http_keywords` |
 | `http_analyze_variations` | `analyze` | `http_variations` |
+| `http_cookie_jar_clear` | `http_state` | `cookie_jar_clear` |
 | `http_cookie_jar_delete` | `http_state` | `cookie_jar_delete` |
+| `http_cookie_jar_edit` | `http_state` | `cookie_jar_edit` |
 | `http_cookie_jar_get` | `http_state` | `cookie_jar_get` |
 | `http_cookie_jar_set` | `http_state` | `cookie_jar_set` |
 | `http_list_traffic_rules` | `http_rule` | `traffic_rule_list` |
@@ -110,12 +118,18 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `intruder_register_payload_processor` | `config` | `intruder_payload_processor_register` |
 | `intruder_send` | `send_to_tool` | `intruder` |
 | `intruder_send_with_positions` | `send_to_tool` | `intruder_positions` |
+| `issue_delete` | `issue` | `delete` |
+| `issue_mark_false_positive` | `issue` | `mark_false_positive` |
+| `issue_set_confidence` | `issue` | `set_confidence` |
+| `issue_set_severity` | `issue` | `set_severity` |
 | `jwt_attack` | `probe` | `jwt` |
 | `log_event` | `log` | `event` |
 | `log_message` | `log` | `message` |
 | `organizer_annotate` | `organizer` | `annotate` |
+| `organizer_delete` | `organizer` | `delete` |
 | `organizer_get_items` | `organizer` | `get_items` |
 | `organizer_send` | `organizer` | `send` |
+| `organizer_set_status` | `organizer` | `set_status` |
 | `passive_intel` | `analyze` | `passive_intel` |
 | `persistence_delete` | `persistence` | `delete` |
 | `persistence_get` | `persistence` | `get` |
@@ -125,6 +139,8 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `preference_get` | `persistence` | `preference_get` |
 | `preference_store` | `persistence` | `preference_store` |
 | `project_info` | `burp` | `project_info` |
+| `proxy_history_clear` | `proxy_history_edit` | `clear` |
+| `proxy_history_delete` | `proxy_history_edit` | `delete` |
 | `proxy_intercept_disable` | `proxy_intercept` | `disable` |
 | `proxy_intercept_drop` | `proxy_intercept` | `drop` |
 | `proxy_intercept_enable` | `proxy_intercept` | `enable` |
@@ -144,6 +160,8 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `recon_js_endpoints` | `recon` | `js_endpoints` |
 | `recon_param_mine` | `recon` | `param_mine` |
 | `repeater_send` | `send_to_tool` | `repeater` |
+| `repeater_tab_get` | `tabs` | `repeater_get` |
+| `repeater_tabs_list` | `tabs` | `repeater_list` |
 | `scancheck_create_active` | `custom_check` | `scancheck_create_active` |
 | `scancheck_create_passive` | `custom_check` | `scancheck_create_passive` |
 | `scancheck_dry_run` | `custom_check` | `scancheck_dry_run` |
@@ -158,9 +176,12 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `scanner_start_audit` | `scanner` | `start_audit` |
 | `scanner_start_crawl` | `scanner` | `start_crawl` |
 | `scanner_task_add_request` | `scanner_task` | `add_request` |
+| `scanner_task_cancel` | `scanner_task` | `cancel` |
 | `scanner_task_delete` | `scanner_task` | `delete` |
 | `scanner_task_issues` | `scanner_task` | `issues` |
 | `scanner_task_list` | `scanner_task` | `list` |
+| `scanner_task_pause` | `scanner_task` | `pause` |
+| `scanner_task_resume` | `scanner_task` | `resume` |
 | `scanner_task_status` | `scanner_task` | `status` |
 | `scanner_unregister_check` | `scanner` | `unregister_check` |
 | `scope_check` | `scope` | `check` |
@@ -179,6 +200,7 @@ For example `probe.mode` unites the GraphQL and JWT modes into one enum, and its
 | `sitemap_add_issue` | `sitemap` | `add_issue` |
 | `sitemap_add_request` | `sitemap` | `add_request` |
 | `sitemap_annotate` | `sitemap` | `annotate` |
+| `sitemap_delete` | `sitemap` | `delete` |
 | `sitemap_get_issues` | `sitemap` | `get_issues` |
 | `sitemap_query` | `sitemap` | `query` |
 | `turbo_delete_run` | `turbo_run` | `delete` |

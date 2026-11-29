@@ -337,7 +337,7 @@ async fn full_surface_lists_every_catalog_tool() {
         .await
         .expect("initialize");
     let tools = client.list_all_tools().await.expect("tools/list");
-    // guide + run + browser, the 43 catalog tools, and the CLI's own (history_*, data_*, burp_*).
+    // guide + run + browser, the 45 catalog tools, and the CLI's own (history_*, data_*, burp_*).
     let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
     let local = names
         .iter()
@@ -353,7 +353,7 @@ async fn full_surface_lists_every_catalog_tool() {
         local > 0 && names.contains(&"history_list") && names.contains(&"data_search"),
         "a full-surface client must see the CLI's own tools: {names:?}"
     );
-    assert_eq!(tools.len(), 3 + 43 + local, "{names:?}");
+    assert_eq!(tools.len(), 3 + 45 + local, "{names:?}");
     let direct = call(&client, "proxy_history", json!({})).await;
     assert!(
         text(&direct).contains("no Burp running for this target"),
@@ -1573,5 +1573,376 @@ async fn live_burp_agrees_with_the_bcheck_check() {
         let report = bcheck::check(script);
         assert!(report.valid, "{definition}: {:?}\n{script}", report.errors);
     }
+    client.cancel().await.expect("close");
+}
+
+// ---- Live: Burp internals (S9-S16)
+
+/// `raijin mcp` in the live target for a client without tasks: every call answers inline.
+async fn live_plain_client() -> LiveClient {
+    let (target, _) = live_env();
+    let command = Command::new(env!("CARGO_BIN_EXE_raijin")).configure(|c| {
+        c.arg("mcp").current_dir(&target);
+    });
+    Asker::new(json!(true))
+        .serve(TokioChildProcess::new(command).expect("spawn raijin mcp"))
+        .await
+        .expect("initialize")
+}
+
+/// A successful inline call's JSON.
+async fn live_ok(client: &LiveClient, arguments: Value) -> Value {
+    let result = live_call(client, arguments.clone()).await;
+    assert_ne!(
+        result.is_error,
+        Some(true),
+        "{arguments}: {}",
+        text(&result)
+    );
+    json_of(&result)
+}
+
+/// A value unique to one test run, for names and query strings.
+fn live_nonce() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    format!("rj{nanos:x}")
+}
+
+/// The authority (`host[:port]`) of `RAIJIN_LIVE_URL`.
+fn live_authority() -> String {
+    let (_, url) = live_env();
+    url.split("://")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .expect("lab host")
+        .to_owned()
+}
+
+const SMOKE_DOMAIN: &str = "raijin-smoke.invalid";
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_burp_internals_resolve() {
+    let client = live_plain_client().await;
+    let status = live_ok(&client, json!({"do": "burp.internals"})).await;
+    assert_eq!(status["supported"], json!(true), "{status}");
+    let failing: Vec<_> = status["anchors"]
+        .as_object()
+        .expect("anchors")
+        .iter()
+        .filter(|(_, v)| *v != "ok")
+        .collect();
+    assert!(failing.is_empty(), "{failing:?}");
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_cookie_jar_edit_clear_remove() {
+    let client = live_plain_client().await;
+    let cookies = async |client: &LiveClient| {
+        live_ok(
+            client,
+            json!({"do": "http_state.cookie_jar_get", "domain": SMOKE_DOMAIN}),
+        )
+        .await["cookies"]
+            .as_array()
+            .expect("cookies")
+            .clone()
+    };
+    live_ok(&client, json!({"do": "http_state.cookie_jar_set", "name": "raijin_smoke", "value": "1", "domain": SMOKE_DOMAIN})).await;
+    let edited = live_ok(&client, json!({"do": "http_state.cookie_jar_edit", "name": "raijin_smoke", "domain": SMOKE_DOMAIN, "new_value": "2", "secure": true})).await;
+    assert_eq!(edited["value"], "2", "{edited}");
+    let jar = cookies(&client).await;
+    assert!(
+        jar.iter().any(|c| c["name"] == "raijin_smoke"
+            && c["value"] == "2"
+            && c["secure"] == json!(true)),
+        "{jar:?}"
+    );
+    let deleted = live_ok(&client, json!({"do": "http_state.cookie_jar_delete", "name": "raijin_smoke", "domain": SMOKE_DOMAIN})).await;
+    assert_eq!(deleted["method"], "removed", "{deleted}");
+    assert_eq!(cookies(&client).await, Vec::<Value>::new());
+    for name in ["raijin_a", "raijin_b"] {
+        live_ok(&client, json!({"do": "http_state.cookie_jar_set", "name": name, "value": "1", "domain": SMOKE_DOMAIN})).await;
+    }
+    let cleared = live_ok(
+        &client,
+        json!({"do": "http_state.cookie_jar_clear", "domain": SMOKE_DOMAIN}),
+    )
+    .await;
+    assert_eq!(cleared["removed"], json!(2), "{cleared}");
+    assert_eq!(cookies(&client).await, Vec::<Value>::new());
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_bcheck_and_bambda_remove() {
+    let client = live_plain_client().await;
+    let nonce = live_nonce();
+    let script = format!(
+        "metadata:\n    language: v2-beta\n    name: \"Raijin smoke {nonce}\"\n    description: \"smoke\"\n    author: \"raijin\"\n\ngiven response then\n    if \"{nonce}\" in {{latest.response}} then\n        report issue:\n            severity: info\n            confidence: firm\n            detail: \"marker\"\n    end if\n"
+    );
+    let imported = live_ok(
+        &client,
+        json!({"do": "custom_check.bcheck_import", "script": script}),
+    )
+    .await;
+    let listed = live_ok(&client, json!({"do": "custom_check.bcheck_list"})).await;
+    let mine = listed["checks"]
+        .as_array()
+        .expect("checks")
+        .iter()
+        .find(|c| c["id"] == imported["id"])
+        .cloned()
+        .unwrap_or_else(|| panic!("not listed: {listed}"));
+    assert_eq!(mine["deployed_by_raijin"], json!(true), "{mine}");
+    assert!(mine["burp_id"].is_string(), "{mine}");
+    let removed = live_ok(
+        &client,
+        json!({"do": "custom_check.bcheck_remove", "id": imported["id"]}),
+    )
+    .await;
+    assert_eq!(removed["removed_from_burp"], json!(true), "{removed}");
+    let after = live_ok(&client, json!({"do": "custom_check.bcheck_list"})).await;
+    assert!(!after.to_string().contains(&nonce), "{after}");
+
+    let bambda = live_ok(&client, json!({"do": "bambda.import", "script": "return requestResponse.hasResponse();", "name": format!("Raijin smoke {nonce}")})).await;
+    let id = bambda["id"].clone();
+    let listed = live_ok(&client, json!({"do": "bambda.list"})).await;
+    assert!(
+        listed.to_string().contains(id.as_str().expect("id")),
+        "{listed}"
+    );
+    let removed = live_ok(&client, json!({"do": "bambda.remove", "id": id})).await;
+    assert_eq!(removed["removed"], json!(true), "{removed}");
+    let after = live_ok(&client, json!({"do": "bambda.list"})).await;
+    assert!(!after.to_string().contains(&nonce), "{after}");
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_proxy_history_delete() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let client = live_plain_client().await;
+    let listeners = live_ok(&client, json!({"do": "config.proxy_listeners_list"})).await;
+    let port = listeners["listeners"]
+        .as_array()
+        .expect("listeners")
+        .iter()
+        .find(|l| l["running"] == json!(true))
+        .and_then(|l| l["listener_port"].as_u64())
+        .unwrap_or_else(|| panic!("no running proxy listener: {listeners}"));
+    let host = live_authority();
+    let nonce = live_nonce();
+    let mut stream =
+        tokio::net::TcpStream::connect(("127.0.0.1", u16::try_from(port).expect("port")))
+            .await
+            .expect("proxy listener");
+    stream
+        .write_all(format!("GET http://{host}/?raijin-smoke={nonce} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes())
+        .await
+        .expect("send");
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).await.expect("answer");
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+
+    let found = live_ok(
+        &client,
+        json!({"do": "proxy_history_search", "pattern": nonce}),
+    )
+    .await;
+    let ids: Vec<Value> = found["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|i| i["id"].clone())
+        .collect();
+    assert!(!ids.is_empty(), "{found}");
+    let deleted = live_ok(
+        &client,
+        json!({"do": "proxy_history_edit.delete", "ids": ids}),
+    )
+    .await;
+    assert_eq!(
+        deleted["deleted"].as_u64(),
+        Some(ids.len() as u64),
+        "{deleted}"
+    );
+    let again = live_ok(
+        &client,
+        json!({"do": "proxy_history_search", "pattern": nonce}),
+    )
+    .await;
+    assert_eq!(again["total_matches"], json!(0), "{again}");
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_dashboard_tasks() {
+    let (_, url) = live_env();
+    let client = live_plain_client().await;
+    let crawl = live_ok(&client, json!({"do": "scanner.start_crawl", "urls": [url]})).await;
+    let id = crawl["task_id"].clone();
+    let listed = live_ok(&client, json!({"do": "scanner_task.list"})).await;
+    let tasks = listed["tasks"].as_array().expect("tasks");
+    let mine = tasks
+        .iter()
+        .find(|t| t["task_id"] == id)
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert!(mine["burp_task_id"].is_u64(), "{mine}");
+    assert!(
+        tasks.iter().any(|t| t["task_id"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("burp-"))),
+        "Burp's own Dashboard tasks are listed: {listed}"
+    );
+    let paused = live_ok(&client, json!({"do": "scanner_task.pause", "task_id": id})).await;
+    assert_eq!(paused["state"], "paused", "{paused}");
+    let resumed = live_ok(&client, json!({"do": "scanner_task.resume", "task_id": id})).await;
+    assert_eq!(resumed["state"], "running", "{resumed}");
+    let cancelled = live_ok(&client, json!({"do": "scanner_task.cancel", "task_id": id})).await;
+    assert_eq!(cancelled["state"], "cancelled", "{cancelled}");
+    live_ok(&client, json!({"do": "scanner_task.delete", "task_id": id})).await;
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_issue_edit_and_delete() {
+    let (_, url) = live_env();
+    let client = live_plain_client().await;
+    let name = format!("Raijin smoke issue {}", live_nonce());
+    live_ok(&client, json!({"do": "scanner.create_issue", "name": name, "url": url, "detail": "smoke", "severity": "high", "confidence": "firm"})).await;
+    let issues = async |client: &LiveClient| {
+        live_ok(
+            client,
+            json!({"do": "sitemap.get_issues", "url_prefix": url}),
+        )
+        .await
+        .as_array()
+        .expect("issues")
+        .iter()
+        .filter(|i| i["name"] == name.as_str())
+        .cloned()
+        .collect::<Vec<_>>()
+    };
+    let serial = issues(&client)
+        .await
+        .first()
+        .unwrap_or_else(|| panic!("issue not listed"))["serial"]
+        .clone();
+    assert!(serial.is_string(), "{serial}");
+    let low = live_ok(
+        &client,
+        json!({"do": "issue.set_severity", "serial": serial, "severity": "LOW"}),
+    )
+    .await;
+    assert_eq!(low["severity"], "LOW", "{low}");
+    let fp = live_ok(
+        &client,
+        json!({"do": "issue.mark_false_positive", "serial": serial}),
+    )
+    .await;
+    assert_eq!(fp["severity"], "FALSE_POSITIVE", "{fp}");
+    let deleted = live_ok(&client, json!({"do": "issue.delete", "serial": serial})).await;
+    assert_eq!(deleted["deleted"], json!(true), "{deleted}");
+    assert_eq!(issues(&client).await, Vec::<Value>::new());
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_extensions_and_organizer() {
+    let client = live_plain_client().await;
+    let extensions = live_ok(&client, json!({"do": "burp.extensions"})).await;
+    assert!(
+        extensions["extensions"]
+            .as_array()
+            .expect("extensions")
+            .iter()
+            .any(|e| e["name"] == "Raijin" && e["loaded"] == json!(true)),
+        "{extensions}"
+    );
+    let nonce = live_nonce();
+    let request = format!("GET /?raijin-smoke={nonce} HTTP/1.1\r\nHost: {SMOKE_DOMAIN}\r\n\r\n");
+    live_ok(&client, json!({"do": "organizer.send", "request": request, "host": SMOKE_DOMAIN, "port": 443, "use_tls": true})).await;
+    let mine = async |client: &LiveClient| {
+        live_ok(
+            client,
+            json!({"do": "organizer.get_items", "url_prefix": nonce}),
+        )
+        .await["items"]
+            .as_array()
+            .expect("items")
+            .clone()
+    };
+    let item = mine(&client)
+        .await
+        .first()
+        .cloned()
+        .unwrap_or_else(|| panic!("not in Organizer"));
+    let done = live_ok(
+        &client,
+        json!({"do": "organizer.set_status", "id": item["id"], "status": "DONE"}),
+    )
+    .await;
+    assert_eq!(done["status"], "DONE", "{done}");
+    assert_eq!(mine(&client).await[0]["status"], "DONE");
+    let deleted = live_ok(
+        &client,
+        json!({"do": "organizer.delete", "ids": [item["id"]]}),
+    )
+    .await;
+    assert_eq!(deleted["deleted"], json!(1), "{deleted}");
+    assert_eq!(mine(&client).await, Vec::<Value>::new());
+    client.cancel().await.expect("close");
+}
+
+#[tokio::test]
+#[ignore = "needs a running Burp and an Academy lab: docs/dev/test/burp-ui-live-smoke.md"]
+async fn live_sitemap_delete_and_repeater_tabs() {
+    let client = live_plain_client().await;
+    let nonce = live_nonce();
+    let request = format!("GET /{nonce}/a HTTP/1.1\r\nHost: {SMOKE_DOMAIN}\r\n\r\n");
+    live_ok(&client, json!({"do": "sitemap.add_request", "request": request, "host": SMOKE_DOMAIN, "port": 443, "use_tls": true, "response": "HTTP/1.1 200 OK\r\n\r\nx"})).await;
+    let prefix = format!("https://{SMOKE_DOMAIN}/{nonce}");
+    let removed = live_ok(&client, json!({"do": "sitemap.delete", "prefix": prefix})).await;
+    assert_eq!(removed["deleted"], json!(1), "{removed}");
+    live_ok(&client, json!({"do": "sitemap.add_request", "request": request, "host": SMOKE_DOMAIN, "port": 443, "use_tls": true, "response": "HTTP/1.1 200 OK\r\n\r\nx"})).await;
+    let host = live_ok(
+        &client,
+        json!({"do": "sitemap.delete", "host": SMOKE_DOMAIN}),
+    )
+    .await;
+    assert!(host["deleted"].as_u64() >= Some(1), "{host}");
+    let left = live_ok(
+        &client,
+        json!({"do": "sitemap.query", "url_prefix": format!("https://{SMOKE_DOMAIN}/")}),
+    )
+    .await;
+    assert_eq!(left["matched"], json!(0), "{left}");
+
+    live_ok(&client, json!({"do": "send_to_tool.repeater", "request": request, "host": SMOKE_DOMAIN, "port": 443, "use_tls": true, "tab_name": nonce})).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let tabs = live_ok(&client, json!({"do": "tabs.repeater_list"})).await;
+    let tab = tabs["tabs"]
+        .as_array()
+        .expect("tabs")
+        .iter()
+        .find(|t| t["title"] == nonce.as_str())
+        .unwrap_or_else(|| panic!("{tabs}"))["tab"]
+        .clone();
+    let got = live_ok(&client, json!({"do": "tabs.repeater_get", "tab": tab})).await;
+    assert!(
+        got["request"].as_str().is_some_and(|r| r.contains(&nonce)),
+        "{got}"
+    );
     client.cancel().await.expect("close");
 }

@@ -10,6 +10,9 @@ import burp.api.montoya.proxy.http.ProxyRequestToBeSentAction
 import burp.api.montoya.proxy.http.ProxyResponseHandler
 import burp.api.montoya.proxy.http.ProxyResponseReceivedAction
 import burp.api.montoya.proxy.http.ProxyResponseToBeSentAction
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
+import io.bitbytelab.raijin.bridge.internals.ProxyHistoryInternals
 import io.bitbytelab.raijin.core.HighlightColorName
 import io.bitbytelab.raijin.events.EventBus
 import io.bitbytelab.raijin.safety.SafeRegex
@@ -40,9 +43,45 @@ class ProxyBridge(
     stateManager: StateManager,
     findings: FindingsBridge,
     autorizeStore: AutorizeFileStore? = AutorizeStore.defaultStore,
+    private val internals: BurpInternals = BurpInternals(api),
 ) {
     /** Messages held for the proxy intercept tools; see [ProxyInterceptHolds]. */
     internal val interceptHolds = ProxyInterceptHolds(eventBus)
+
+    /** Burp's Proxy history list, for delete and clear. */
+    private val historyEdits = ProxyHistoryInternals(api, internals)
+
+    /** Deletes the Proxy HTTP history items with ids [ids] (Burp internals). */
+    fun deleteHistory(ids: List<Int>): JsonObject =
+        try {
+            val deleted = historyEdits.delete(ids.toSet())
+            buildJsonObject {
+                put("deleted", deleted.size)
+                putJsonArray("not_found") {
+                    ids.distinct().filter { it !in deleted }.forEach { add(it) }
+                }
+            }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Failed to delete Proxy history items: $e")
+                put("code", "tool_failed")
+            }
+        }
+
+    /** Clears the Proxy HTTP history (Burp internals). */
+    fun clearHistory(): JsonObject =
+        try {
+            buildJsonObject { put("cleared", historyEdits.clear()) }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Failed to clear the Proxy history: $e")
+                put("code", "tool_failed")
+            }
+        }
 
     /**
      * Live Autorize-style tap on proxied responses; see [AutorizeTap] and [AutorizeBridge] for rule

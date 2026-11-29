@@ -87,8 +87,8 @@ Compare each row with its neighbours rather than reading them one by one.
 | A route in `recon.js_endpoints` the UI never called | hidden or role-gated functionality |
 | A declared `Content-Length` that does not match the body, or an odd header name | middleware that rewrites responses |
 
-To keep such rows visible in Burp, get the filter format with `run {"do":"bambda_templates"}` and add a
-Proxy view filter with `run {"do":"bambda_import","script":"<lambda body>","name":"<journey> anomalies"}`.
+To keep such rows visible in Burp, get the filter format with `run {"do":"bambda.templates"}` and add a
+Proxy view filter with `run {"do":"bambda.import","script":"<lambda body>","name":"<journey> anomalies"}`.
 
 ## 8. Hand over
 Pass the observations to `signals.md`, which turns them into at most 5 candidates. When the journey showed

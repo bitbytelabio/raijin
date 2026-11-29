@@ -60,8 +60,6 @@ object ToolConsolidation {
             "proxy_auto_auth",
             "auth_diff",
             "api_import_openapi",
-            "bambda_import",
-            "bambda_templates",
             "jwt_keys",
         )
 
@@ -87,6 +85,33 @@ object ToolConsolidation {
                     .associateWith { it },
             ),
             Group(
+                "proxy_history_edit",
+                "Delete Proxy HTTP history items by id, or clear the history.",
+                mapOf("delete" to "proxy_history_delete", "clear" to "proxy_history_clear"),
+            ),
+            Group(
+                "issue",
+                "Scan issues by serial (from scanner.get_all_issues / sitemap.get_issues): delete, set severity or confidence, mark false positive.",
+                prefixed(
+                    "issue_",
+                    "issue_delete",
+                    "issue_set_severity",
+                    "issue_set_confidence",
+                    "issue_mark_false_positive",
+                ),
+            ),
+            Group(
+                "bambda",
+                "Bambda library: import, templates, list, remove.",
+                prefixed(
+                    "bambda_",
+                    "bambda_import",
+                    "bambda_templates",
+                    "bambda_list",
+                    "bambda_remove",
+                ),
+            ),
+            Group(
                 "scanner",
                 "Burp Scanner: start crawls and audits, read issues, report, register checks.",
                 prefixed(
@@ -103,11 +128,14 @@ object ToolConsolidation {
             ),
             Group(
                 "scanner_task",
-                "Manage running Scanner tasks (status, list, delete, add requests, issues).",
+                "Manage Scanner and Dashboard tasks (status, list, pause, resume, cancel, delete, add requests, issues).",
                 prefixed(
                     "scanner_task_",
                     "scanner_task_status",
                     "scanner_task_list",
+                    "scanner_task_pause",
+                    "scanner_task_resume",
+                    "scanner_task_cancel",
                     "scanner_task_delete",
                     "scanner_task_add_request",
                     "scanner_task_issues",
@@ -228,11 +256,13 @@ object ToolConsolidation {
             ),
             Group(
                 "http_state",
-                "Burp cookie jar (read, set, delete) and raw pipeline connections (list, close).",
+                "Burp cookie jar (read, set, edit, delete, clear) and raw pipeline connections (list, close).",
                 mapOf(
                     "cookie_jar_get" to "http_cookie_jar_get",
                     "cookie_jar_set" to "http_cookie_jar_set",
+                    "cookie_jar_edit" to "http_cookie_jar_edit",
                     "cookie_jar_delete" to "http_cookie_jar_delete",
+                    "cookie_jar_clear" to "http_cookie_jar_clear",
                     "pipeline_connections" to "http_pipeline_connections",
                 ),
             ),
@@ -278,7 +308,13 @@ object ToolConsolidation {
                     "burp_task_engine_set",
                     "burp_command_line_args",
                     "burp_shutdown",
-                ) + mapOf("project_info" to "project_info", "extension_info" to "extension_info"),
+                ) +
+                    mapOf(
+                        "project_info" to "project_info",
+                        "extension_info" to "extension_info",
+                        "internals" to "burp_internals",
+                        "extensions" to "burp_extensions",
+                    ),
             ),
             Group(
                 "turbo_run",
@@ -342,7 +378,7 @@ object ToolConsolidation {
             ),
             Group(
                 "sitemap",
-                "Burp site map: query, issues, add requests or issues, annotate.",
+                "Burp site map: query, issues, add requests or issues, annotate, delete.",
                 prefixed(
                     "sitemap_",
                     "sitemap_query",
@@ -350,6 +386,7 @@ object ToolConsolidation {
                     "sitemap_add_request",
                     "sitemap_add_issue",
                     "sitemap_annotate",
+                    "sitemap_delete",
                 ),
             ),
             Group(
@@ -397,12 +434,14 @@ object ToolConsolidation {
             ),
             Group(
                 "organizer",
-                "Burp Organizer: send items to it, read them back, annotate.",
+                "Burp Organizer: send items to it, read them back, annotate, set status, delete.",
                 prefixed(
                     "organizer_",
                     "organizer_send",
                     "organizer_get_items",
                     "organizer_annotate",
+                    "organizer_set_status",
+                    "organizer_delete",
                 ),
             ),
             Group(
@@ -414,6 +453,14 @@ object ToolConsolidation {
                     "intruder_positions" to "intruder_send_with_positions",
                     "comparer" to "comparer_send",
                     "decoder" to "decoder_send",
+                ),
+            ),
+            Group(
+                "tabs",
+                "Burp's Repeater tabs: list them, read one tab's request.",
+                mapOf(
+                    "repeater_list" to "repeater_tabs_list",
+                    "repeater_get" to "repeater_tab_get",
                 ),
             ),
             Group(

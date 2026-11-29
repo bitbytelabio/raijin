@@ -1,0 +1,579 @@
+{
+  "version": "2026.11.3",
+  "build": 20261103000055239,
+  "anchors": {
+    "montoya.proxy_target": {
+      "owner": "burp.Zo7d",
+      "name": "ZX",
+      "type": "java.lang.Object"
+    },
+    "montoya.wrapper_ref": {
+      "owner": "burp.Zp_x",
+      "name": "ZC",
+      "type": "java.util.concurrent.atomic.AtomicReference"
+    },
+    "crawl.task": {
+      "owner": "burp.Z_5",
+      "name": "Zs",
+      "type": "burp.Zru"
+    },
+    "task.ended": {
+      "owner": "burp.Zru",
+      "name": "ZL",
+      "desc": "()Z"
+    },
+    "task.id": {
+      "owner": "burp.Zru",
+      "name": "ZF",
+      "desc": "()I"
+    },
+    "task.paused": {
+      "owner": "burp.Zru",
+      "name": "ZO",
+      "desc": "()Z"
+    },
+    "task.pause": {
+      "owner": "burp.Zru",
+      "name": "ZS",
+      "desc": "()V"
+    },
+    "task.resume": {
+      "owner": "burp.Zru",
+      "name": "Zs",
+      "desc": "()V"
+    },
+    "task.cancelled": {
+      "owner": "burp.Zru",
+      "name": "Zd",
+      "desc": "()Z"
+    },
+    "task.caption": {
+      "owner": "burp.Zru",
+      "name": "ZE",
+      "desc": "()Ljava/lang/String;"
+    },
+    "task.type": {
+      "owner": "burp.Zru",
+      "name": "Zu",
+      "desc": "()Lburp/Z_3b;"
+    },
+    "task_type.id": {
+      "owner": "burp.Z_3b",
+      "name": "ZI",
+      "desc": "()Ljava/lang/String;"
+    },
+    "scanner.dashboard": {
+      "owner": "burp.Zi4t",
+      "name": "ZH",
+      "type": "burp.Zjq_"
+    },
+    "dashboard.engine": {
+      "owner": "burp.Zjq_",
+      "name": "ZA",
+      "type": "burp.Zj_o"
+    },
+    "engine.tasks": {
+      "owner": "burp.Zj_o",
+      "name": "ZU",
+      "desc": "()Ljava/util/List;"
+    },
+    "task.cancel": {
+      "owner": "burp.Zru",
+      "name": "Zg",
+      "desc": "()V"
+    },
+    "dashboard.panel": {
+      "owner": "burp.Zjq_",
+      "name": "ZW",
+      "desc": "()Lburp/Zl2;"
+    },
+    "panel.delete_task": {
+      "owner": "burp.Zl2",
+      "name": "Zd",
+      "desc": "(I)V"
+    },
+    "cookiejar.store": {
+      "owner": "burp.Zfex",
+      "name": "Zc",
+      "type": "burp.Zjtt"
+    },
+    "cookiejar.map": {
+      "owner": "burp.Zjtt",
+      "name": "Zu",
+      "type": "java.util.Map"
+    },
+    "cookie.name": {
+      "owner": "burp.Zi3f",
+      "name": "ZBp",
+      "desc": "()Ljava/lang/String;"
+    },
+    "cookie.value": {
+      "owner": "burp.Zi3f",
+      "name": "ZBi",
+      "desc": "()Ljava/lang/String;"
+    },
+    "cookie.domain": {
+      "owner": "burp.Zi3f",
+      "name": "ZBl",
+      "desc": "()Ljava/lang/String;"
+    },
+    "cookie.path": {
+      "owner": "burp.Zi3f",
+      "name": "ZB5",
+      "desc": "()Ljava/lang/String;"
+    },
+    "cookie.expiry": {
+      "owner": "burp.Zi3f",
+      "name": "ZBg",
+      "desc": "()Ljava/util/Date;"
+    },
+    "cookie.set_secure": {
+      "owner": "burp.Zta3",
+      "name": "ZvF",
+      "desc": "(Z)V"
+    },
+    "cookie.set_http_only": {
+      "owner": "burp.Zta3",
+      "name": "ZvG",
+      "desc": "(Z)V"
+    },
+    "cookie.secure": {
+      "owner": "burp.Zi3f",
+      "name": "ZBx",
+      "desc": "()Z"
+    },
+    "cookie.http_only": {
+      "owner": "burp.Zi3f",
+      "name": "ZBA",
+      "desc": "()Z"
+    },
+    "bchecks.registry": {
+      "owner": "burp.Zvf7",
+      "name": "ZE",
+      "type": "burp.Zvfp"
+    },
+    "registry.importer": {
+      "owner": "burp.Zao",
+      "name": "ZQ",
+      "type": "burp.Zic9"
+    },
+    "registry.extensions": {
+      "owner": "burp.Zao",
+      "name": "ZV",
+      "type": "burp.Zza7"
+    },
+    "importer.store": {
+      "owner": "burp.Zsw4",
+      "name": "ZY",
+      "type": "burp.Zv0o"
+    },
+    "bcheck_store.list": {
+      "owner": "burp.Zv0o",
+      "name": "ZU",
+      "desc": "()Ljavafx/collections/ObservableList;"
+    },
+    "bcheck_store.delete": {
+      "owner": "burp.Zv0o",
+      "name": "Zh",
+      "desc": "(Ljava/util/Collection;)V"
+    },
+    "bcheck.id": {
+      "owner": "burp.Zf43",
+      "name": "ZA",
+      "desc": "()I"
+    },
+    "bcheck.name": {
+      "owner": "burp.Zf43",
+      "name": "ZF",
+      "desc": "()Ljava/lang/String;"
+    },
+    "bcheck.file": {
+      "owner": "burp.Zf43",
+      "name": "Ze",
+      "desc": "()Ljava/nio/file/Path;"
+    },
+    "bcheck.script": {
+      "owner": "burp.Zf43",
+      "name": "Zu",
+      "desc": "()Ljava/lang/String;"
+    },
+    "bcheck.loaded": {
+      "owner": "burp.Zadl",
+      "name": "ZT",
+      "desc": "()Z"
+    },
+    "bambda.store": {
+      "owner": "burp.Ziz",
+      "name": "ZD",
+      "type": "burp.Zwa1"
+    },
+    "bambda_store.list": {
+      "owner": "burp.Zwa1",
+      "name": "ZI",
+      "desc": "()Ljavafx/collections/ObservableList;"
+    },
+    "bambda_store.delete": {
+      "owner": "burp.Zwa1",
+      "name": "Z_",
+      "desc": "(Lburp/Zlw;)V"
+    },
+    "proxy.history_source": {
+      "owner": "burp.Zo2o",
+      "name": "Zg",
+      "type": "burp.Zziv"
+    },
+    "history_source.tool": {
+      "owner": "burp.Zth_",
+      "name": "ZA",
+      "type": "burp.Zjqq"
+    },
+    "proxy_tool.history_model": {
+      "owner": "burp.Zjqq",
+      "name": "ZpG",
+      "desc": "()Lburp/Zhyz;"
+    },
+    "history_model.list": {
+      "owner": "burp.Zhyz",
+      "name": "ZJd",
+      "desc": "()Lburp/Zvqz;"
+    },
+    "history.item_entry": {
+      "owner": "burp.Zeul",
+      "name": "ZC",
+      "type": "burp.Zjza"
+    },
+    "history.entry_row": {
+      "owner": "burp.Zwqh",
+      "name": "Zh",
+      "type": "burp.Zidt"
+    },
+    "sitemap.issues": {
+      "owner": "burp.Zft7",
+      "name": "ZX",
+      "type": "burp.Zpl2"
+    },
+    "issues.list": {
+      "owner": "burp.Zpl2",
+      "name": "ZX",
+      "desc": "(Ljava/util/function/Predicate;)Ljava/util/List;"
+    },
+    "issues.delete": {
+      "owner": "burp.Zpl2",
+      "name": "Zf",
+      "desc": "(Ljava/util/Collection;)V"
+    },
+    "issues.updated": {
+      "owner": "burp.Zpl2",
+      "name": "Za",
+      "desc": "(Ljava/util/Collection;)V"
+    },
+    "issue.inner": {
+      "owner": "burp.Zpl7",
+      "name": "Zz",
+      "type": "burp.Zz7a"
+    },
+    "issue.serial": {
+      "owner": "burp.Zz7a",
+      "name": "ZBu",
+      "desc": "()J"
+    },
+    "issue.severity": {
+      "owner": "burp.Zz7a",
+      "name": "ZBe",
+      "desc": "()B"
+    },
+    "issue.set_severity": {
+      "owner": "burp.Zz7a",
+      "name": "Zm",
+      "desc": "(B)V"
+    },
+    "issue.confidence": {
+      "owner": "burp.Zz7a",
+      "name": "ZBI",
+      "desc": "()B"
+    },
+    "issue.set_confidence": {
+      "owner": "burp.Zz7a",
+      "name": "ZR",
+      "desc": "(B)V"
+    },
+    "issue.severity_of": {
+      "owner": "burp.Za2q",
+      "name": "Zz",
+      "desc": "(B)Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;"
+    },
+    "issue.confidence_of": {
+      "owner": "burp.Za2q",
+      "name": "Zj",
+      "desc": "(B)Lburp/api/montoya/scanner/audit/issues/AuditIssueConfidence;"
+    },
+    "sitemap.target": {
+      "owner": "burp.Zft7",
+      "name": "Zs",
+      "type": "burp.Zt1g"
+    },
+    "target.store": {
+      "owner": "burp.Z_9q",
+      "name": "ZZ",
+      "type": "burp.Zh_u"
+    },
+    "sitemap_store.hosts": {
+      "owner": "burp.Ztv6",
+      "name": "ZF",
+      "desc": "()Ljava/util/Collection;"
+    },
+    "sitemap_store.remove": {
+      "owner": "burp.Zh_u",
+      "name": "Zz",
+      "desc": "(Lburp/Zeih;)Z"
+    },
+    "sitemap_store.walk": {
+      "owner": "burp.Zh_u",
+      "name": "ZE",
+      "desc": "(Ljava/util/function/Predicate;)Ljava/util/List;"
+    },
+    "sitemap_entry.url": {
+      "owner": "burp.Zjvu",
+      "name": "ZOf",
+      "desc": "()Lburp/Zpif;"
+    },
+    "extensions.list": {
+      "owner": "burp.Zza7",
+      "name": "Zh",
+      "desc": "()Ljava/util/List;"
+    },
+    "extension.type": {
+      "owner": "burp.Zu0",
+      "name": "ZR",
+      "desc": "()Lburp/Zodq;"
+    },
+    "extension.name": {
+      "owner": "burp.Zu0",
+      "name": "ZN",
+      "desc": "()Ljava/lang/String;"
+    },
+    "extension.file": {
+      "owner": "burp.Zu0",
+      "name": "ZL",
+      "type": "java.lang.String"
+    },
+    "extension.loaded": {
+      "owner": "burp.Zu0",
+      "name": "Zl",
+      "desc": "()Z"
+    },
+    "organizer.store": {
+      "owner": "burp.Zha9",
+      "name": "Zb",
+      "type": "burp.Zfxs"
+    },
+    "organizer_store.list": {
+      "owner": "burp.Zfxs",
+      "name": "ZX",
+      "desc": "()Ljava/util/List;"
+    },
+    "organizer_item.id": {
+      "owner": "burp.Zsc7",
+      "name": "ZOR",
+      "desc": "()I"
+    },
+    "organizer.model": {
+      "owner": "burp.Zt1t",
+      "name": "Zy",
+      "type": "burp.Zz06"
+    },
+    "organizer_model.remove": {
+      "owner": "burp.Zz06",
+      "name": "Za",
+      "desc": "(Ljava/util/List;)Ljava/util/concurrent/CompletableFuture;"
+    },
+    "organizer_model.set_status": {
+      "owner": "burp.Zz06",
+      "name": "ZZ",
+      "desc": "(Ljava/util/List;Lburp/Zen2;)V"
+    },
+    "repeater.tool": {
+      "owner": "burp.Zscn",
+      "name": "ZA",
+      "type": "burp.Z_tk"
+    },
+    "repeater_tool.ui": {
+      "owner": "burp.Ztm9",
+      "name": "ZX",
+      "type": "burp.Zwf0"
+    },
+    "repeater_ui.manager": {
+      "owner": "burp.Zwf0",
+      "name": "Zx",
+      "type": "burp.Zhm2"
+    },
+    "repeater_manager.tabs": {
+      "owner": "burp.Zhm2",
+      "name": "Z_",
+      "type": "java.util.List"
+    },
+    "repeater_tab.title": {
+      "owner": "burp.Zs61",
+      "name": "Zc",
+      "desc": "()Ljava/lang/String;"
+    },
+    "repeater_tab.request": {
+      "owner": "burp.Zpvs",
+      "name": "ZC",
+      "desc": "()Lburp/Zhzg;"
+    },
+    "message.bytes": {
+      "owner": "burp.Zhzg",
+      "name": "ZC",
+      "desc": "()Lburp/Z_o0;"
+    },
+    "bytes.array": {
+      "owner": "burp.Z_o0",
+      "name": "ZwH",
+      "desc": "()[B"
+    }
+  },
+  "montoya": {
+    "burp.api.montoya.http.sessions.CookieJar": [
+      "cookies()Ljava/util/List;",
+      "setCookie(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/ZonedDateTime;)V"
+    ],
+    "burp.api.montoya.http.message.Cookie": [
+      "domain()Ljava/lang/String;",
+      "expiration()Ljava/util/Optional;",
+      "name()Ljava/lang/String;",
+      "path()Ljava/lang/String;",
+      "value()Ljava/lang/String;"
+    ],
+    "burp.api.montoya.scanner.bchecks.BChecks": [
+      "importBCheck(Ljava/lang/String;)Lburp/api/montoya/scanner/bchecks/BCheckImportResult;",
+      "importBCheck(Ljava/lang/String;Z)Lburp/api/montoya/scanner/bchecks/BCheckImportResult;"
+    ],
+    "burp.api.montoya.bambda.Bambda": [
+      "importBambda(Ljava/lang/String;)Lburp/api/montoya/bambda/BambdaImportResult;"
+    ],
+    "burp.api.montoya.scanner.Scanner": [
+      "bChecks()Lburp/api/montoya/scanner/bchecks/BChecks;",
+      "generateReport(Ljava/util/List;Lburp/api/montoya/scanner/ReportFormat;Ljava/nio/file/Path;)V",
+      "registerActiveScanCheck(Lburp/api/montoya/scanner/scancheck/ActiveScanCheck;Lburp/api/montoya/scanner/scancheck/ScanCheckType;)Lburp/api/montoya/core/Registration;",
+      "registerAuditIssueHandler(Lburp/api/montoya/scanner/audit/AuditIssueHandler;)Lburp/api/montoya/core/Registration;",
+      "registerInsertionPointProvider(Lburp/api/montoya/scanner/audit/insertionpoint/AuditInsertionPointProvider;)Lburp/api/montoya/core/Registration;",
+      "registerPassiveScanCheck(Lburp/api/montoya/scanner/scancheck/PassiveScanCheck;Lburp/api/montoya/scanner/scancheck/ScanCheckType;)Lburp/api/montoya/core/Registration;",
+      "registerScanCheck(Lburp/api/montoya/scanner/ScanCheck;)Lburp/api/montoya/core/Registration;",
+      "startAudit(Lburp/api/montoya/scanner/AuditConfiguration;)Lburp/api/montoya/scanner/audit/Audit;",
+      "startCrawl(Lburp/api/montoya/scanner/CrawlConfiguration;)Lburp/api/montoya/scanner/Crawl;"
+    ],
+    "burp.api.montoya.scanner.ScanTask": [
+      "delete()V",
+      "errorCount()I",
+      "requestCount()I",
+      "statusMessage()Ljava/lang/String;"
+    ],
+    "burp.api.montoya.scanner.Crawl": [
+      "delete()V",
+      "errorCount()I",
+      "requestCount()I",
+      "statusMessage()Ljava/lang/String;"
+    ],
+    "burp.api.montoya.scanner.audit.Audit": [
+      "addRequest(Lburp/api/montoya/http/message/requests/HttpRequest;)V",
+      "addRequest(Lburp/api/montoya/http/message/requests/HttpRequest;Ljava/util/List;)V",
+      "addRequestResponse(Lburp/api/montoya/http/message/HttpRequestResponse;)V",
+      "delete()V",
+      "errorCount()I",
+      "insertionPointCount()I",
+      "issues()Ljava/util/List;",
+      "requestCount()I",
+      "statusMessage()Ljava/lang/String;"
+    ],
+    "burp.api.montoya.scanner.audit.issues.AuditIssue": [
+      "auditIssue(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;Lburp/api/montoya/scanner/audit/issues/AuditIssueConfidence;Ljava/lang/String;Ljava/lang/String;Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;Ljava/util/List;)Lburp/api/montoya/scanner/audit/issues/AuditIssue;",
+      "auditIssue(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;Lburp/api/montoya/scanner/audit/issues/AuditIssueConfidence;Ljava/lang/String;Ljava/lang/String;Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;[Lburp/api/montoya/http/message/HttpRequestResponse;)Lburp/api/montoya/scanner/audit/issues/AuditIssue;",
+      "baseUrl()Ljava/lang/String;",
+      "collaboratorInteractions()Ljava/util/List;",
+      "confidence()Lburp/api/montoya/scanner/audit/issues/AuditIssueConfidence;",
+      "definition()Lburp/api/montoya/scanner/audit/issues/AuditIssueDefinition;",
+      "detail()Ljava/lang/String;",
+      "httpService()Lburp/api/montoya/http/HttpService;",
+      "name()Ljava/lang/String;",
+      "remediation()Ljava/lang/String;",
+      "requestResponses()Ljava/util/List;",
+      "severity()Lburp/api/montoya/scanner/audit/issues/AuditIssueSeverity;"
+    ],
+    "burp.api.montoya.sitemap.SiteMap": [
+      "add(Lburp/api/montoya/http/message/HttpRequestResponse;)V",
+      "add(Lburp/api/montoya/scanner/audit/issues/AuditIssue;)V",
+      "issues()Ljava/util/List;",
+      "issues(Lburp/api/montoya/sitemap/SiteMapFilter;)Ljava/util/List;",
+      "requestResponses()Ljava/util/List;",
+      "requestResponses(Lburp/api/montoya/sitemap/SiteMapFilter;)Ljava/util/List;"
+    ],
+    "burp.api.montoya.proxy.Proxy": [
+      "disableIntercept()V",
+      "enableIntercept()V",
+      "history()Ljava/util/List;",
+      "history(Lburp/api/montoya/proxy/ProxyHistoryFilter;)Ljava/util/List;",
+      "isInterceptEnabled()Z",
+      "registerRequestHandler(Lburp/api/montoya/proxy/http/ProxyRequestHandler;)Lburp/api/montoya/core/Registration;",
+      "registerResponseHandler(Lburp/api/montoya/proxy/http/ProxyResponseHandler;)Lburp/api/montoya/core/Registration;",
+      "registerWebSocketCreationHandler(Lburp/api/montoya/proxy/websocket/ProxyWebSocketCreationHandler;)Lburp/api/montoya/core/Registration;",
+      "webSocketHistory()Ljava/util/List;",
+      "webSocketHistory(Lburp/api/montoya/proxy/ProxyWebSocketHistoryFilter;)Ljava/util/List;"
+    ],
+    "burp.api.montoya.proxy.ProxyHttpRequestResponse": [
+      "annotations()Lburp/api/montoya/core/Annotations;",
+      "contains(Ljava/lang/String;Z)Z",
+      "contains(Ljava/util/regex/Pattern;)Z",
+      "edited()Z",
+      "finalRequest()Lburp/api/montoya/http/message/requests/HttpRequest;",
+      "hasResponse()Z",
+      "host()Ljava/lang/String;",
+      "httpService()Lburp/api/montoya/http/HttpService;",
+      "httpServiceString()Ljava/lang/String;",
+      "id()I",
+      "listenerPort()I",
+      "method()Ljava/lang/String;",
+      "mimeType()Lburp/api/montoya/http/message/MimeType;",
+      "originalResponse()Lburp/api/montoya/http/message/responses/HttpResponse;",
+      "path()Ljava/lang/String;",
+      "port()I",
+      "request()Lburp/api/montoya/http/message/requests/HttpRequest;",
+      "requestBody()Ljava/lang/String;",
+      "requestHttpVersion()Ljava/lang/String;",
+      "response()Lburp/api/montoya/http/message/responses/HttpResponse;",
+      "secure()Z",
+      "time()Ljava/time/ZonedDateTime;",
+      "timingData()Lburp/api/montoya/http/handler/TimingData;",
+      "url()Ljava/lang/String;"
+    ],
+    "burp.api.montoya.repeater.Repeater": [
+      "sendToRepeater(Lburp/api/montoya/http/message/requests/HttpRequest;)V",
+      "sendToRepeater(Lburp/api/montoya/http/message/requests/HttpRequest;Ljava/lang/String;)V"
+    ],
+    "burp.api.montoya.intruder.Intruder": [
+      "registerPayloadGeneratorProvider(Lburp/api/montoya/intruder/PayloadGeneratorProvider;)Lburp/api/montoya/core/Registration;",
+      "registerPayloadProcessor(Lburp/api/montoya/intruder/PayloadProcessor;)Lburp/api/montoya/core/Registration;",
+      "sendToIntruder(Lburp/api/montoya/http/HttpService;Lburp/api/montoya/intruder/HttpRequestTemplate;)V",
+      "sendToIntruder(Lburp/api/montoya/http/HttpService;Lburp/api/montoya/intruder/HttpRequestTemplate;Ljava/lang/String;)V",
+      "sendToIntruder(Lburp/api/montoya/http/message/requests/HttpRequest;)V",
+      "sendToIntruder(Lburp/api/montoya/http/message/requests/HttpRequest;Ljava/lang/String;)V"
+    ],
+    "burp.api.montoya.organizer.Organizer": [
+      "items()Ljava/util/List;",
+      "items(Lburp/api/montoya/organizer/OrganizerItemFilter;)Ljava/util/List;",
+      "sendToOrganizer(Lburp/api/montoya/http/message/HttpRequestResponse;)V",
+      "sendToOrganizer(Lburp/api/montoya/http/message/requests/HttpRequest;)V"
+    ],
+    "burp.api.montoya.organizer.OrganizerItem": [
+      "id()I",
+      "status()Lburp/api/montoya/organizer/OrganizerItemStatus;"
+    ],
+    "burp.api.montoya.extension.Extension": [
+      "filename()Ljava/lang/String;",
+      "isBapp()Z",
+      "registerUnloadingHandler(Lburp/api/montoya/extension/ExtensionUnloadingHandler;)Lburp/api/montoya/core/Registration;",
+      "setName(Ljava/lang/String;)V",
+      "unload()V"
+    ]
+  }
+}

@@ -611,10 +611,9 @@ Returns array of results in original order, plus group_timings_ms and groups_dis
         server.addTool(
             name = "http_cookie_jar_delete",
             description =
-                "Delete a cookie from Burp Suite's cookie jar. Montoya has no delete API for this — it's " +
-                    "implemented by setting the cookie to expire in the past, then re-reading the jar to confirm the " +
-                    "entry is actually gone (reported in 'deleted'); if Burp retains an expired record instead of " +
-                    "dropping it, this is reported honestly rather than claiming success.",
+                "Delete a cookie from Burp Suite's cookie jar. Removes the cookie from Burp's cookie jar (Burp " +
+                    "internals); on a Burp build without a name map it expires the cookie instead (method: expired). " +
+                    "An open Cookie jar viewer shows the change when reopened.",
             inputSchema =
                 ToolSchema(
                     properties =
@@ -636,6 +635,86 @@ Returns array of results in original order, plus group_timings_ms and groups_dis
                 val path = args.string("path") ?: "/"
 
                 toolJsonResult(bridge.deleteCookie(name, domain, path))
+            } catch (e: Exception) {
+                toolError(e.message ?: "Unknown error")
+            }
+        }
+
+        server.addTool(
+            name = "http_cookie_jar_edit",
+            description =
+                "Edit one cookie in Burp's cookie jar (Burp internals): change its name, value, domain, path, " +
+                    "expiration, secure or http_only flag. Parameters not given keep their value. Returns the cookie " +
+                    "as cookie_jar_get shows it.",
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            property("name", "string", "Name of the cookie to edit")
+                            property("domain", "string", "Domain of the cookie to edit")
+                            property("path", "string", "Path of the cookie to edit (default /)")
+                            property("new_name", "string", "New name")
+                            property("new_value", "string", "New value")
+                            property("new_domain", "string", "New domain")
+                            property("new_path", "string", "New path")
+                            property(
+                                "expiration",
+                                "string",
+                                "New expiration, ISO-8601 date-time with offset (2027-01-01T00:00:00Z), or 'session' for none",
+                            )
+                            property("secure", "boolean", "Secure flag")
+                            property("http_only", "boolean", "HttpOnly flag")
+                        },
+                    required = listOf("name", "domain"),
+                ),
+        ) { request ->
+            try {
+                val args = ToolArgs(request.params.arguments ?: emptyMap())
+                val name =
+                    args.string("name") ?: return@addTool toolError("Parameter 'name' is required")
+                val domain =
+                    args.string("domain")
+                        ?: return@addTool toolError("Parameter 'domain' is required")
+                toolJsonResult(
+                    bridge.editCookie(
+                        name,
+                        domain,
+                        args.string("path") ?: "/",
+                        args.string("new_name"),
+                        args.string("new_value"),
+                        args.string("new_domain"),
+                        args.string("new_path"),
+                        args.string("expiration"),
+                        args.bool("secure"),
+                        args.bool("http_only"),
+                    ),
+                )
+            } catch (e: Exception) {
+                toolError(e.message ?: "Unknown error")
+            }
+        }
+
+        server.addTool(
+            name = "http_cookie_jar_clear",
+            description =
+                "Remove every cookie from Burp's cookie jar (Burp internals), or only the cookies of one domain " +
+                    "(exact, any case). Returns how many were removed.",
+            inputSchema =
+                ToolSchema(
+                    properties =
+                        buildJsonObject {
+                            property(
+                                "domain",
+                                "string",
+                                "Only remove cookies of this domain (exact, any case)",
+                            )
+                        },
+                    required = emptyList(),
+                ),
+        ) { request ->
+            try {
+                val args = ToolArgs(request.params.arguments ?: emptyMap())
+                toolJsonResult(bridge.clearCookies(args.string("domain")))
             } catch (e: Exception) {
                 toolError(e.message ?: "Unknown error")
             }

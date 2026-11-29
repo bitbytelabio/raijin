@@ -20,12 +20,13 @@
     },
     {
       "name": "proxy",
-      "description": "Live traffic of a running Burp: proxy history and search, annotations, intercept, proxy rules, site map, Organizer, send to Repeater/Intruder/Comparer/Decoder, WebSockets.",
+      "description": "Live traffic of a running Burp: proxy history and search (delete, clear), annotations, intercept, proxy rules, site map, Organizer, Repeater tabs, send to Repeater/Intruder/Comparer/Decoder, WebSockets.",
       "notes": "Needs a running Burp; yesterday's .burp files are history.",
       "skill": "proxy-traffic",
       "tools": [
         "proxy_history",
         "proxy_history_search",
+        "proxy_history_edit",
         "proxy_annotate",
         "proxy_auto_auth",
         "proxy_intercept",
@@ -33,20 +34,21 @@
         "sitemap",
         "organizer",
         "send_to_tool",
+        "tabs",
         "websocket"
       ]
     },
     {
       "name": "scanner",
-      "description": "Burp Scanner crawls and audits, scan tasks and issues, custom checks (BChecks, scan checks) and Bambdas.",
+      "description": "Burp Scanner crawls and audits, scan and Dashboard tasks, issues (and editing them), custom checks (BChecks, scan checks) and Bambdas.",
       "notes": "One targeted vulnerability class is recon (probe), not a full audit.",
       "skill": "scanner-audit",
       "tools": [
         "scanner",
         "scanner_task",
         "custom_check",
-        "bambda_import",
-        "bambda_templates"
+        "bambda",
+        "issue"
       ]
     },
     {
@@ -1045,66 +1047,128 @@
       }
     },
     {
-      "name": "bambda_import",
-      "description": "Import a Bambda into Burp Suite. A real .bambda file is a YAML-ish envelope — id, name, function, location, then a 'source:' block holding the Java-like lambda body — not a bare lambda expression. 'script' may be that envelope (header keys at the start of a line, in any order, comments allowed), or just the bare lambda body, which is wrapped using 'name'/'function'/'location' (or sensible defaults) and a generated id. An envelope missing id, name, function or location gets them the same way. The result carries the Bambda's 'id'; importing that id again replaces it. Use bambda_templates for the format, the known functions and locations, and starting points.",
+      "name": "bambda",
+      "description": "Bambda library: import, templates, list, remove.\nCall one action as bambda.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"bambda.templates\"}\n- bambda.import(script*, name, function, location): Import a Bambda into Burp Suite.\n- bambda.templates(): Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must ret...\n- bambda.list(): List the Bambdas in Burp's Bambda library (Burp internals): id, name, function and location.\n- bambda.remove(id*): Delete a Bambda from Burp's Bambda library (Burp internals) by its id from bambda.list.",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "import",
+              "templates",
+              "list",
+              "remove"
+            ],
+            "description": "Operation to run; see the tool description for each action's parameters."
+          },
           "script": {
             "type": "string",
-            "description": "A .bambda envelope, or a bare lambda body to wrap"
+            "description": "A .bambda envelope, or a bare lambda body to wrap [actions: import]"
           },
           "name": {
             "type": "string",
-            "description": "Display name, for a script without one (default 'Raijin <generated-id>'). One line"
+            "description": "Display name, for a script without one (default 'Raijin <generated-id>'). One line [actions: import]"
           },
           "function": {
             "type": "string",
-            "description": "Bambda function type, for a script without one (default VIEW_FILTER), e.g. VIEW_FILTER, CUSTOM_COLUMN, MATCH_AND_REPLACE_REQUEST, CUSTOM_ACTION, SCAN_CHECK_ACTIVE_PER_REQUEST. bambda_templates lists the known ones; Burp's import result reports one it does not know"
+            "description": "Bambda function type, for a script without one (default VIEW_FILTER), e.g. VIEW_FILTER, CUSTOM_COLUMN, MATCH_AND_REPLACE_REQUEST, CUSTOM_ACTION, SCAN_CHECK_ACTIVE_PER_REQUEST. bambda.templates lists the known ones; Burp's import result reports one it does not know [actions: import]"
           },
           "location": {
             "type": "string",
-            "description": "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER"
+            "description": "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER [actions: import]"
+          },
+          "id": {
+            "type": "string",
+            "description": "Bambda id from bambda.list [actions: remove]"
           }
         },
         "required": [
-          "script"
+          "action"
         ]
       },
       "domain": "scanner",
-      "example": {
-        "do": "bambda_import",
-        "script": "return requestResponse.request().url().contains(\"/api/\");",
-        "name": "API requests"
+      "actions": {
+        "import": {
+          "params": [
+            "script",
+            "name",
+            "function",
+            "location"
+          ],
+          "required": [
+            "script"
+          ],
+          "example": {
+            "do": "bambda.import",
+            "script": "<script>"
+          },
+          "description": "Import a Bambda into Burp Suite. A real .bambda file is a YAML-ish envelope — id, name, function, location, then a 'source:' block holding the Java-like lambda body — not a bare lambda expression. 'script' may be that envelope (header keys at the start of a line, in any order, comments allowed), or just the bare lambda body, which is wrapped using 'name'/'function'/'location' (or sensible defaults) and a generated id. An envelope missing id, name, function or location gets them the same way. The result carries the Bambda's 'id'; importing that id again replaces it. Use bambda.templates for the format, the known functions and locations, and starting points.",
+          "properties": {
+            "script": {
+              "type": "string",
+              "description": "A .bambda envelope, or a bare lambda body to wrap"
+            },
+            "name": {
+              "type": "string",
+              "description": "Display name, for a script without one (default 'Raijin <generated-id>'). One line"
+            },
+            "function": {
+              "type": "string",
+              "description": "Bambda function type, for a script without one (default VIEW_FILTER), e.g. VIEW_FILTER, CUSTOM_COLUMN, MATCH_AND_REPLACE_REQUEST, CUSTOM_ACTION, SCAN_CHECK_ACTIVE_PER_REQUEST. bambda.templates lists the known ones; Burp's import result reports one it does not know"
+            },
+            "location": {
+              "type": "string",
+              "description": "Where it applies, for a script without one (default PROXY_HTTP_HISTORY), e.g. PROXY_HTTP_HISTORY, PROXY_WEBSOCKET, LOGGER, SITEMAP, REPEATER, SCANNER"
+            }
+          }
+        },
+        "templates": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "bambda.templates"
+          },
+          "description": "Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must return), and a starting lambda body for each kind: proxy, WebSocket, Logger and site map filters, a custom column, match and replace, a Repeater custom action, and passive and active scan checks. Pass a template's 'source' to bambda.import as 'script' with its name, function and location. No parameters required.",
+          "properties": {}
+        },
+        "list": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "bambda.list"
+          },
+          "description": "List the Bambdas in Burp's Bambda library (Burp internals): id, name, function and location. Built-in templates are not in the library; bambda.templates lists them.",
+          "properties": {}
+        },
+        "remove": {
+          "params": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "example": {
+            "do": "bambda.remove"
+          },
+          "description": "Delete a Bambda from Burp's Bambda library (Burp internals) by its id from bambda.list. A filter or custom column already applied in a Burp view keeps its own copy of the source.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Bambda id from bambda.list"
+            }
+          }
+        }
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "bambda_templates",
-      "description": "Get the .bambda envelope format, the function types and locations known from PortSwigger's public Bambda repository (with what each one receives and must return), and a starting lambda body for each kind: proxy, WebSocket, Logger and site map filters, a custom column, match and replace, a Repeater custom action, and passive and active scan checks. Pass a template's 'source' to bambda_import as 'script' with its name, function and location. No parameters required.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "required": []
-      },
-      "domain": "scanner",
-      "example": {
-        "do": "bambda_templates"
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
+        "destructiveHint": true,
         "openWorldHint": false
       }
     },
     {
       "name": "burp",
-      "description": "Burp Suite itself: version, project and extension info, config import/export, task engine, shutdown.\nCall one action as burp.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"burp.version\"}\n- burp.version(): Get Burp Suite version information including product name, version number, build number, and edition (Professional/Community).\n- burp.export_project_config(paths): Export Burp Suite project-level configuration as JSON.\n- burp.export_user_config(paths): Export Burp Suite user-level configuration as JSON.\n- burp.import_project_config(config_json*): Import project-level configuration into Burp Suite from a JSON string.\n- burp.import_user_config(config_json*): Import user-level configuration into Burp Suite from a JSON string.\n- burp.task_engine_state(): Get the current state of Burp Suite's task execution engine (running or paused).\n- burp.task_engine_set(state*): Set the state of Burp Suite's task execution engine.\n- burp.command_line_args(): Get the command line arguments that were used to launch Burp Suite.\n- burp.shutdown(prompt_user): Initiate a Burp Suite shutdown.\n- burp.project_info(): Get information about the current Burp Suite project including its name, unique identifier, and description.\n- burp.extension_info(): Get comprehensive information about the Raijin extension including its version, filename, Burp Suite version/edition, MCP server bind host and ports, remote-...",
+      "description": "Burp Suite itself: version, project and extension info, config import/export, task engine, shutdown.\nCall one action as burp.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"burp.version\"}\n- burp.version(): Get Burp Suite version information including product name, version number, build number, and edition (Professional/Community).\n- burp.export_project_config(paths): Export Burp Suite project-level configuration as JSON.\n- burp.export_user_config(paths): Export Burp Suite user-level configuration as JSON.\n- burp.import_project_config(config_json*): Import project-level configuration into Burp Suite from a JSON string.\n- burp.import_user_config(config_json*): Import user-level configuration into Burp Suite from a JSON string.\n- burp.task_engine_state(): Get the current state of Burp Suite's task execution engine (running or paused).\n- burp.task_engine_set(state*): Set the state of Burp Suite's task execution engine.\n- burp.command_line_args(): Get the command line arguments that were used to launch Burp Suite.\n- burp.shutdown(prompt_user): Initiate a Burp Suite shutdown.\n- burp.project_info(): Get information about the current Burp Suite project including its name, unique identifier, and description.\n- burp.extension_info(): Get comprehensive information about the Raijin extension including its version, filename, Burp Suite version/edition, MCP server bind host and ports, remote-...\n- burp.internals(): Which Burp internals Raijin can use on this Burp build: the build, its name map, supported builds, and each anchor ok or the reason it fails.\n- burp.extensions(): List every extension in Burp's Extensions > Installed (Burp internals), Raijin included: name, type (e.g. JAVA_LOCAL_JAR, JAVA_BAPP, PYTHON_LOCAL), file and...",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1121,7 +1185,9 @@
               "command_line_args",
               "shutdown",
               "project_info",
-              "extension_info"
+              "extension_info",
+              "internals",
+              "extensions"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
           },
@@ -1313,6 +1379,24 @@
             "do": "burp.extension_info"
           },
           "description": "Get comprehensive information about the Raijin extension including its version, filename, Burp Suite version/edition, MCP server bind host and ports, remote-access state (auth_required, source IP and host allowlists; never the token), active runtime state (proxy rules, traffic rules, session rules, scan tasks, WebSocket connections, Collaborator clients), and registered handlers (scan checks, payload processors). No parameters required.",
+          "properties": {}
+        },
+        "internals": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "burp.internals"
+          },
+          "description": "Which Burp internals Raijin can use on this Burp build: the build, its name map, supported builds, and each anchor ok or the reason it fails. Run after a Burp upgrade.",
+          "properties": {}
+        },
+        "extensions": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "burp.extensions"
+          },
+          "description": "List every extension in Burp's Extensions > Installed (Burp internals), Raijin included: name, type (e.g. JAVA_LOCAL_JAR, JAVA_BAPP, PYTHON_LOCAL), file and whether it is loaded.",
           "properties": {}
         }
       },
@@ -1996,7 +2080,7 @@
     },
     {
       "name": "custom_check",
-      "description": "Custom Burp checks: BChecks and passive/active scan checks (create from a template, import, dry-run against proxy history, list, remove).\nCall one action as custom_check.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"custom_check.bcheck_create\",\"name\":\"Debug header\",\"description\":\"Response exposes an X-Debug header\",\"type\":\"passive_response\",\"match_pattern\":\"X-Debug:\",\"match_location\":\"response_headers\",\"match_condition\":\"contains\",\"severity\":\"low\",\"confidence\":\"firm\"}\n- custom_check.bcheck_create(name*, description*, type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, severity*, confidence*, author, tags, issue_detail, issue_remediation): Generate and deploy a BCheck custom scan check from structured parameters.\n- custom_check.bcheck_import(script*, validate): Import a raw BCheck script directly into Burp Suite.\n- custom_check.bcheck_list(): List all BChecks that have been deployed via MCP.\n- custom_check.bcheck_remove(id*): Remove a deployed BCheck from MCP tracking by its ID.\n- custom_check.bcheck_templates(): Get all BCheck templates with full examples, DSL reference, and usage guidance.\n- custom_check.bcheck_dry_run(type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, url_pattern, in_scope_only, max_items, max_matches): Try a custom_check.bcheck_create definition against the proxy history Burp has already recorded, before deploying it.\n- custom_check.scancheck_create_passive(name*, description*, conditions*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create a passive Script-mode scan check that analyzes every response during scanning.\n- custom_check.scancheck_create_active(name*, description*, steps*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create an active Script-mode scan check that injects payloads at insertion points during active scanning.\n- custom_check.scancheck_list(): List all custom scan checks deployed via MCP, including those registered with scanner.register_check.\n- custom_check.scancheck_remove(id*): Remove a deployed Script-mode scan check by its ID.\n- custom_check.scancheck_templates(): Get Script-mode scan check templates, examples, and full condition reference.\n- custom_check.scancheck_dry_run(conditions, steps, match_mode, url_pattern, in_scope_only, max_items, max_matches): Try a Script-mode scan check definition against the proxy history Burp has already recorded, before deploying it.",
+      "description": "Custom Burp checks: BChecks and passive/active scan checks (create from a template, import, dry-run against proxy history, list, remove).\nCall one action as custom_check.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"custom_check.bcheck_create\",\"name\":\"Debug header\",\"description\":\"Response exposes an X-Debug header\",\"type\":\"passive_response\",\"match_pattern\":\"X-Debug:\",\"match_location\":\"response_headers\",\"match_condition\":\"contains\",\"severity\":\"low\",\"confidence\":\"firm\"}\n- custom_check.bcheck_create(name*, description*, type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, severity*, confidence*, author, tags, issue_detail, issue_remediation): Generate and deploy a BCheck custom scan check from structured parameters.\n- custom_check.bcheck_import(script*, validate): Import a raw BCheck script directly into Burp Suite.\n- custom_check.bcheck_list(): List every BCheck loaded in Burp (Raijin's and the user's), with Burp's id (burp-<n>, valid until Burp restarts): name, file, loaded, whether Raijin deployed...\n- custom_check.bcheck_remove(id*): Delete a BCheck from Burp (also deletes its .bcheck file) by Raijin id or burp-<n> from custom_check.bcheck_list.\n- custom_check.bcheck_templates(): Get all BCheck templates with full examples, DSL reference, and usage guidance.\n- custom_check.bcheck_dry_run(type*, match_pattern, match_location, match_condition, payloads, response_match_pattern, path, collaborator_payload_type, url_pattern, in_scope_only, max_items, max_matches): Try a custom_check.bcheck_create definition against the proxy history Burp has already recorded, before deploying it.\n- custom_check.scancheck_create_passive(name*, description*, conditions*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create a passive Script-mode scan check that analyzes every response during scanning.\n- custom_check.scancheck_create_active(name*, description*, steps*, match_mode, severity*, confidence*, issue_detail*, issue_remediation): Create an active Script-mode scan check that injects payloads at insertion points during active scanning.\n- custom_check.scancheck_list(): List all custom scan checks deployed via MCP, including those registered with scanner.register_check.\n- custom_check.scancheck_remove(id*): Remove a deployed Script-mode scan check by its ID.\n- custom_check.scancheck_templates(): Get Script-mode scan check templates, examples, and full condition reference.\n- custom_check.scancheck_dry_run(conditions, steps, match_mode, url_pattern, in_scope_only, max_items, max_matches): Try a Script-mode scan check definition against the proxy history Burp has already recorded, before deploying it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2440,7 +2524,7 @@
           "example": {
             "do": "custom_check.bcheck_list"
           },
-          "description": "List all BChecks that have been deployed via MCP. Returns the count and details of each deployed BCheck including its ID, name, type, deployment timestamp, and a preview of the script. No parameters required.",
+          "description": "List every BCheck loaded in Burp (Raijin's and the user's), with Burp's id (burp-<n>, valid until Burp restarts): name, file, loaded, whether Raijin deployed it, and a preview of the script. On a Burp build without a name map (burp.internals) only the BChecks Raijin deployed are listed.",
           "properties": {}
         },
         "bcheck_remove": {
@@ -2453,7 +2537,7 @@
           "example": {
             "do": "custom_check.bcheck_remove"
           },
-          "description": "Remove a deployed BCheck from MCP tracking by its ID. The ID is returned when creating or importing a BCheck. Note: this removes the BCheck from MCP tracking; to fully remove it from Burp Suite, manual removal in the Burp UI may be needed. Parameters: id (required, the BCheck ID from custom_check.bcheck_create or custom_check.bcheck_import).",
+          "description": "Delete a BCheck from Burp (also deletes its .bcheck file) by Raijin id or burp-<n> from custom_check.bcheck_list. On a Burp build without a name map (burp.internals) only Raijin stops tracking it.",
           "properties": {
             "id": {
               "type": "string",
@@ -4842,7 +4926,7 @@
     },
     {
       "name": "http_state",
-      "description": "Burp cookie jar (read, set, delete) and raw pipeline connections (list, close).\nCall one action as http_state.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"http_state.cookie_jar_get\"}\n- http_state.cookie_jar_get(domain): Get cookies from Burp Suite's cookie jar.\n- http_state.cookie_jar_set(name*, value*, domain*, path, expiration): Set a cookie in Burp Suite's cookie jar.\n- http_state.cookie_jar_delete(name*, domain*, path): Delete a cookie from Burp Suite's cookie jar.\n- http_state.pipeline_connections(close, close_all, force): List the connections http_send_pipeline keeps open for reuse (keep_open: true), optionally closing some first.",
+      "description": "Burp cookie jar (read, set, edit, delete, clear) and raw pipeline connections (list, close).\nCall one action as http_state.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"http_state.cookie_jar_get\"}\n- http_state.cookie_jar_get(domain): Get cookies from Burp Suite's cookie jar.\n- http_state.cookie_jar_set(name*, value*, domain*, path, expiration): Set a cookie in Burp Suite's cookie jar.\n- http_state.cookie_jar_edit(name*, domain*, path, new_name, new_value, new_domain, new_path, expiration, secure, http_only): Edit one cookie in Burp's cookie jar (Burp internals): change its name, value, domain, path, expiration, secure or http_only flag.\n- http_state.cookie_jar_delete(name*, domain*, path): Delete a cookie from Burp Suite's cookie jar.\n- http_state.cookie_jar_clear(domain): Remove every cookie from Burp's cookie jar (Burp internals), or only the cookies of one domain (exact, any case).\n- http_state.pipeline_connections(close, close_all, force): List the connections http_send_pipeline keeps open for reuse (keep_open: true), optionally closing some first.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4851,18 +4935,20 @@
             "enum": [
               "cookie_jar_get",
               "cookie_jar_set",
+              "cookie_jar_edit",
               "cookie_jar_delete",
+              "cookie_jar_clear",
               "pipeline_connections"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
           },
           "domain": {
             "type": "string",
-            "description": "[cookie_jar_get] Optional domain substring filter\n[cookie_jar_set, cookie_jar_delete] Cookie domain"
+            "description": "[cookie_jar_get] Optional domain substring filter\n[cookie_jar_set, cookie_jar_delete] Cookie domain\n[cookie_jar_edit] Domain of the cookie to edit\n[cookie_jar_clear] Only remove cookies of this domain (exact, any case)"
           },
           "name": {
             "type": "string",
-            "description": "Cookie name [actions: cookie_jar_set, cookie_jar_delete]"
+            "description": "[cookie_jar_set, cookie_jar_delete] Cookie name\n[cookie_jar_edit] Name of the cookie to edit"
           },
           "value": {
             "type": "string",
@@ -4870,11 +4956,35 @@
           },
           "path": {
             "type": "string",
-            "description": "Cookie path (default /) [actions: cookie_jar_set, cookie_jar_delete]"
+            "description": "[cookie_jar_set, cookie_jar_delete] Cookie path (default /)\n[cookie_jar_edit] Path of the cookie to edit (default /)"
           },
           "expiration": {
             "type": "string",
-            "description": "Optional cookie expiration, ISO-8601 date-time with offset (e.g. 2027-01-01T00:00:00Z) [actions: cookie_jar_set]"
+            "description": "[cookie_jar_set] Optional cookie expiration, ISO-8601 date-time with offset (e.g. 2027-01-01T00:00:00Z)\n[cookie_jar_edit] New expiration, ISO-8601 date-time with offset (2027-01-01T00:00:00Z), or 'session' for none"
+          },
+          "new_name": {
+            "type": "string",
+            "description": "New name [actions: cookie_jar_edit]"
+          },
+          "new_value": {
+            "type": "string",
+            "description": "New value [actions: cookie_jar_edit]"
+          },
+          "new_domain": {
+            "type": "string",
+            "description": "New domain [actions: cookie_jar_edit]"
+          },
+          "new_path": {
+            "type": "string",
+            "description": "New path [actions: cookie_jar_edit]"
+          },
+          "secure": {
+            "type": "boolean",
+            "description": "Secure flag [actions: cookie_jar_edit]"
+          },
+          "http_only": {
+            "type": "boolean",
+            "description": "HttpOnly flag [actions: cookie_jar_edit]"
           },
           "close": {
             "type": "array",
@@ -4957,6 +5067,73 @@
             }
           }
         },
+        "cookie_jar_edit": {
+          "params": [
+            "name",
+            "domain",
+            "path",
+            "new_name",
+            "new_value",
+            "new_domain",
+            "new_path",
+            "expiration",
+            "secure",
+            "http_only"
+          ],
+          "required": [
+            "name",
+            "domain"
+          ],
+          "example": {
+            "do": "http_state.cookie_jar_edit",
+            "name": "session",
+            "domain": "example.com",
+            "new_value": "x"
+          },
+          "description": "Edit one cookie in Burp's cookie jar (Burp internals): change its name, value, domain, path, expiration, secure or http_only flag. Parameters not given keep their value. Returns the cookie as cookie_jar_get shows it.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Name of the cookie to edit"
+            },
+            "domain": {
+              "type": "string",
+              "description": "Domain of the cookie to edit"
+            },
+            "path": {
+              "type": "string",
+              "description": "Path of the cookie to edit (default /)"
+            },
+            "new_name": {
+              "type": "string",
+              "description": "New name"
+            },
+            "new_value": {
+              "type": "string",
+              "description": "New value"
+            },
+            "new_domain": {
+              "type": "string",
+              "description": "New domain"
+            },
+            "new_path": {
+              "type": "string",
+              "description": "New path"
+            },
+            "expiration": {
+              "type": "string",
+              "description": "New expiration, ISO-8601 date-time with offset (2027-01-01T00:00:00Z), or 'session' for none"
+            },
+            "secure": {
+              "type": "boolean",
+              "description": "Secure flag"
+            },
+            "http_only": {
+              "type": "boolean",
+              "description": "HttpOnly flag"
+            }
+          }
+        },
         "cookie_jar_delete": {
           "params": [
             "name",
@@ -4972,7 +5149,7 @@
             "name": "<name>",
             "domain": "<domain>"
           },
-          "description": "Delete a cookie from Burp Suite's cookie jar. Montoya has no delete API for this — it's implemented by setting the cookie to expire in the past, then re-reading the jar to confirm the entry is actually gone (reported in 'deleted'); if Burp retains an expired record instead of dropping it, this is reported honestly rather than claiming success.",
+          "description": "Delete a cookie from Burp Suite's cookie jar. Removes the cookie from Burp's cookie jar (Burp internals); on a Burp build without a name map it expires the cookie instead (method: expired). An open Cookie jar viewer shows the change when reopened.",
           "properties": {
             "name": {
               "type": "string",
@@ -4985,6 +5162,22 @@
             "path": {
               "type": "string",
               "description": "Cookie path (default /)"
+            }
+          }
+        },
+        "cookie_jar_clear": {
+          "params": [
+            "domain"
+          ],
+          "required": [],
+          "example": {
+            "do": "http_state.cookie_jar_clear"
+          },
+          "description": "Remove every cookie from Burp's cookie jar (Burp internals), or only the cookies of one domain (exact, any case). Returns how many were removed.",
+          "properties": {
+            "domain": {
+              "type": "string",
+              "description": "Only remove cookies of this domain (exact, any case)"
             }
           }
         },
@@ -5014,6 +5207,156 @@
             "force": {
               "type": "boolean",
               "description": "Also close connections a running call is using; that call then fails (default false)"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "issue",
+      "description": "Scan issues by serial (from scanner.get_all_issues / sitemap.get_issues): delete, set severity or confidence, mark false positive.\nCall one action as issue.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"issue.set_severity\",\"severity\":\"LOW\"}\n- issue.delete(serial*): Delete a scan issue from the project, as the issue's Delete action in Burp does (Burp internals)\n- issue.set_severity(serial*, severity*): Set a scan issue's severity; returns the issue's severity and confidence after (Burp internals)\n- issue.set_confidence(serial*, confidence*): Set a scan issue's confidence; returns the issue's severity and confidence after (Burp internals)\n- issue.mark_false_positive(serial*): Mark a scan issue as a false positive (its severity becomes FALSE_POSITIVE) (Burp internals)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "delete",
+              "set_severity",
+              "set_confidence",
+              "mark_false_positive"
+            ],
+            "description": "Operation to run; see the tool description for each action's parameters."
+          },
+          "serial": {
+            "type": "string",
+            "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INFORMATION"
+            ],
+            "description": "New severity [actions: set_severity]"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "CERTAIN",
+              "FIRM",
+              "TENTATIVE"
+            ],
+            "description": "New confidence [actions: set_confidence]"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "domain": "scanner",
+      "actions": {
+        "delete": {
+          "params": [
+            "serial"
+          ],
+          "required": [
+            "serial"
+          ],
+          "example": {
+            "do": "issue.delete"
+          },
+          "description": "Delete a scan issue from the project, as the issue's Delete action in Burp does (Burp internals)",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
+            }
+          }
+        },
+        "set_severity": {
+          "params": [
+            "serial",
+            "severity"
+          ],
+          "required": [
+            "serial",
+            "severity"
+          ],
+          "example": {
+            "do": "issue.set_severity",
+            "severity": "LOW"
+          },
+          "description": "Set a scan issue's severity; returns the issue's severity and confidence after (Burp internals)",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "HIGH",
+                "MEDIUM",
+                "LOW",
+                "INFORMATION"
+              ],
+              "description": "New severity"
+            }
+          }
+        },
+        "set_confidence": {
+          "params": [
+            "serial",
+            "confidence"
+          ],
+          "required": [
+            "serial",
+            "confidence"
+          ],
+          "example": {
+            "do": "issue.set_confidence",
+            "confidence": "TENTATIVE"
+          },
+          "description": "Set a scan issue's confidence; returns the issue's severity and confidence after (Burp internals)",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
+            },
+            "confidence": {
+              "type": "string",
+              "enum": [
+                "CERTAIN",
+                "FIRM",
+                "TENTATIVE"
+              ],
+              "description": "New confidence"
+            }
+          }
+        },
+        "mark_false_positive": {
+          "params": [
+            "serial"
+          ],
+          "required": [
+            "serial"
+          ],
+          "example": {
+            "do": "issue.mark_false_positive"
+          },
+          "description": "Mark a scan issue as a false positive (its severity becomes FALSE_POSITIVE) (Burp internals)",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "description": "Issue serial from scanner.get_all_issues or sitemap.get_issues"
             }
           }
         }
@@ -5257,7 +5600,7 @@
     },
     {
       "name": "organizer",
-      "description": "Burp Organizer: send items to it, read them back, annotate.\nCall one action as organizer.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"organizer.send\",\"request\":\"GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n\",\"host\":\"example.com\",\"port\":443,\"use_tls\":true}\n- organizer.send(request*, response, host*, port*, use_tls): Send an HTTP request (and optionally a response) to Burp Suite's Organizer tool for bookmarking and note-taking.\n- organizer.get_items(url_prefix, max_results, include_request, include_response, max_response_length): Retrieve items from Burp Suite's Organizer tool.\n- organizer.annotate(id*, notes, highlight): Set notes and/or a highlight color on an Organizer item by id (from organizer.get_items).",
+      "description": "Burp Organizer: send items to it, read them back, annotate, set status, delete.\nCall one action as organizer.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"organizer.send\",\"request\":\"GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n\",\"host\":\"example.com\",\"port\":443,\"use_tls\":true}\n- organizer.send(request*, response, host*, port*, use_tls): Send an HTTP request (and optionally a response) to Burp Suite's Organizer tool for bookmarking and note-taking.\n- organizer.get_items(url_prefix, max_results, include_request, include_response, max_response_length): Retrieve items from Burp Suite's Organizer tool.\n- organizer.annotate(id*, notes, highlight): Set notes and/or a highlight color on an Organizer item by id (from organizer.get_items).\n- organizer.set_status(id*, status*): Set the status of an Organizer item, as the Organizer's Set status menu does (Burp internals).\n- organizer.delete(ids*): Delete Organizer items by id from the Organizer and the project, as the Organizer's Delete does (Burp internals).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5266,7 +5609,9 @@
             "enum": [
               "send",
               "get_items",
-              "annotate"
+              "annotate",
+              "set_status",
+              "delete"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
           },
@@ -5317,7 +5662,7 @@
           },
           "id": {
             "type": "integer",
-            "description": "Organizer item id, from organizer.get_items [actions: annotate]"
+            "description": "[annotate] Organizer item id, from organizer.get_items\n[set_status] Organizer item id from organizer.get_items"
           },
           "notes": {
             "type": "string",
@@ -5338,6 +5683,24 @@
               "GRAY"
             ],
             "description": "Highlight color; NONE clears it [actions: annotate]"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_PROGRESS",
+              "POSTPONED",
+              "DONE",
+              "IGNORED"
+            ],
+            "description": "New status [actions: set_status]"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Organizer item ids from organizer.get_items [actions: delete]"
           }
         },
         "required": [
@@ -5471,11 +5834,68 @@
               "description": "Highlight color; NONE clears it"
             }
           }
+        },
+        "set_status": {
+          "params": [
+            "id",
+            "status"
+          ],
+          "required": [
+            "id",
+            "status"
+          ],
+          "example": {
+            "do": "organizer.set_status",
+            "id": 1,
+            "status": "NEW"
+          },
+          "description": "Set the status of an Organizer item, as the Organizer's Set status menu does (Burp internals). Returns the item as organizer.get_items shows it.",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "description": "Organizer item id from organizer.get_items"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "IN_PROGRESS",
+                "POSTPONED",
+                "DONE",
+                "IGNORED"
+              ],
+              "description": "New status"
+            }
+          }
+        },
+        "delete": {
+          "params": [
+            "ids"
+          ],
+          "required": [
+            "ids"
+          ],
+          "example": {
+            "do": "organizer.delete",
+            "ids": [
+              1
+            ]
+          },
+          "description": "Delete Organizer items by id from the Organizer and the project, as the Organizer's Delete does (Burp internals). Returns how many were deleted and the ids with no item.",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Organizer item ids from organizer.get_items"
+            }
+          }
         }
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       }
     },
@@ -6820,6 +7240,71 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "proxy_history_edit",
+      "description": "Delete Proxy HTTP history items by id, or clear the history.\nCall one action as proxy_history_edit.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"proxy_history_edit.delete\"}\n- proxy_history_edit.delete(ids*): Delete Proxy HTTP history items by id (the 'id' proxy_history returns), as Burp's Delete item does (Burp internals).\n- proxy_history_edit.clear(): Clear the whole Proxy HTTP history, as Burp's Clear history does (Burp internals).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "delete",
+              "clear"
+            ],
+            "description": "Operation to run; see the tool description for each action's parameters."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Proxy history item ids (from proxy_history or proxy_history_search) [actions: delete]"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "domain": "proxy",
+      "actions": {
+        "delete": {
+          "params": [
+            "ids"
+          ],
+          "required": [
+            "ids"
+          ],
+          "example": {
+            "do": "proxy_history_edit.delete"
+          },
+          "description": "Delete Proxy HTTP history items by id (the 'id' proxy_history returns), as Burp's Delete item does (Burp internals). Returns how many were deleted and the ids with no item.",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "description": "Proxy history item ids (from proxy_history or proxy_history_search)",
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "clear": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "proxy_history_edit.clear"
+          },
+          "description": "Clear the whole Proxy HTTP history, as Burp's Clear history does (Burp internals). Returns how many items were cleared.",
+          "properties": {}
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       }
     },
@@ -8627,7 +9112,7 @@
     },
     {
       "name": "scanner_task",
-      "description": "Manage running Scanner tasks (status, list, delete, add requests, issues).\nCall one action as scanner_task.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"scanner_task.status\"}\n- scanner_task.status(task_id*): Get the current status of a scanner task including request count, error count, and issue count.\n- scanner_task.list(status): List all scanner tasks (crawl and audit), optionally filtered by status.\n- scanner_task.delete(task_id*): Cancel and delete a scanner task by its task ID.\n- scanner_task.add_request(task_id*, request*, host, port, use_tls): Add an HTTP request to an existing audit task for scanning.\n- scanner_task.issues(task_id*): Get all issues found by a specific audit task.",
+      "description": "Manage Scanner and Dashboard tasks (status, list, pause, resume, cancel, delete, add requests, issues).\nCall one action as scanner_task.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"scanner_task.status\"}\n- scanner_task.status(task_id*): Get the current status of a scanner task including request count, error count, and issue count.\n- scanner_task.list(status): List Raijin's scanner tasks (crawl and audit; a crawl with its Dashboard id burp_task_id), then every other Burp Dashboard task as burp-<n> with its type, na...\n- scanner_task.pause(task_id*): Pause a running task; a paused one stays paused, an ended one is an error.\n- scanner_task.resume(task_id*): Resume a paused task; one that is not paused is left as it is.\n- scanner_task.cancel(task_id*): Cancel a task as the Dashboard does; an ended task is left as it is.\n- scanner_task.delete(task_id*): Cancel and delete a scanner task by its task ID.\n- scanner_task.add_request(task_id*, request*, host, port, use_tls): Add an HTTP request to an existing audit task for scanning.\n- scanner_task.issues(task_id*): Get all issues found by a specific audit task.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8636,6 +9121,9 @@
             "enum": [
               "status",
               "list",
+              "pause",
+              "resume",
+              "cancel",
               "delete",
               "add_request",
               "issues"
@@ -8644,11 +9132,11 @@
           },
           "task_id": {
             "type": "string",
-            "description": "[status, delete] Scanner task ID\n[add_request, issues] Audit task ID"
+            "description": "[status, delete] Scanner task ID\n[pause, resume, cancel] Raijin crawl id or burp-<n>\n[add_request, issues] Audit task ID"
           },
           "status": {
             "type": "string",
-            "description": "Keep tasks whose status message contains this text (case-insensitive) [actions: list]"
+            "description": "Keep tasks whose status message (Raijin's tasks) or state (other Dashboard tasks) contains this text (case-insensitive) [actions: list]"
           },
           "request": {
             "type": "string",
@@ -8685,7 +9173,7 @@
           "example": {
             "do": "scanner_task.status"
           },
-          "description": "Get the current status of a scanner task including request count, error count, and issue count. For an audit started with an auth header it also says whether the auth rule is still in place. state is running or ended; ended_by says why: Burp's status message (status), Burp's own task state for a crawl (task_state, read from Burp internals on Burp 2026.11.3 only), or no change in request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya reports no end state of its own and a crawl has no status message; a paused or waiting task stays running. status is null when Burp gives none (a crawl); a crawl's request_count is left out while Burp reports 0, see sitemap_new_entries.",
+          "description": "Get the current status of a scanner task including request count, error count, and issue count. For an audit started with an auth header it also says whether the auth rule is still in place. state is running or ended; ended_by says why: Burp's status message (status), Burp's own task state for a crawl (task_state, read from Burp internals on Burp builds Raijin has a name map for, see burp.internals), or no change in request, error, issue and site map counts for 2 minutes between two reads (idle). Montoya reports no end state of its own and a crawl has no status message; a paused or waiting task stays running. status is null when Burp gives none (a crawl); a crawl's request_count is left out while Burp reports 0, see sitemap_new_entries. A burp-<n> id from scanner_task.list gives that Dashboard task's type, name and state (Burp internals).",
           "properties": {
             "task_id": {
               "type": "string",
@@ -8701,11 +9189,65 @@
           "example": {
             "do": "scanner_task.list"
           },
-          "description": "List all scanner tasks (crawl and audit), optionally filtered by status.",
+          "description": "List Raijin's scanner tasks (crawl and audit; a crawl with its Dashboard id burp_task_id), then every other Burp Dashboard task as burp-<n> with its type, name and state (running, paused, finished, cancelled; Burp internals). Optionally filtered by status.",
           "properties": {
             "status": {
               "type": "string",
-              "description": "Keep tasks whose status message contains this text (case-insensitive)"
+              "description": "Keep tasks whose status message (Raijin's tasks) or state (other Dashboard tasks) contains this text (case-insensitive)"
+            }
+          }
+        },
+        "pause": {
+          "params": [
+            "task_id"
+          ],
+          "required": [
+            "task_id"
+          ],
+          "example": {
+            "do": "scanner_task.pause"
+          },
+          "description": "Pause a running task; a paused one stays paused, an ended one is an error. task_id is a Raijin crawl id or burp-<n> from scanner_task.list (Burp internals). Burp gives Raijin no handle on an audit's Dashboard task: use its burp-<n> id. Returns the task's state after.",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "Raijin crawl id or burp-<n>"
+            }
+          }
+        },
+        "resume": {
+          "params": [
+            "task_id"
+          ],
+          "required": [
+            "task_id"
+          ],
+          "example": {
+            "do": "scanner_task.resume"
+          },
+          "description": "Resume a paused task; one that is not paused is left as it is. task_id is a Raijin crawl id or burp-<n> from scanner_task.list (Burp internals). Burp gives Raijin no handle on an audit's Dashboard task: use its burp-<n> id. Returns the task's state after.",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "Raijin crawl id or burp-<n>"
+            }
+          }
+        },
+        "cancel": {
+          "params": [
+            "task_id"
+          ],
+          "required": [
+            "task_id"
+          ],
+          "example": {
+            "do": "scanner_task.cancel"
+          },
+          "description": "Cancel a task as the Dashboard does; an ended task is left as it is. task_id is a Raijin crawl id or burp-<n> from scanner_task.list (Burp internals). Burp gives Raijin no handle on an audit's Dashboard task: use its burp-<n> id. Returns the task's state after.",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "Raijin crawl id or burp-<n>"
             }
           }
         },
@@ -8719,7 +9261,7 @@
           "example": {
             "do": "scanner_task.delete"
           },
-          "description": "Cancel and delete a scanner task by its task ID. An audit's auth header rule is removed with it.",
+          "description": "Cancel and delete a scanner task by its task ID. An audit's auth header rule is removed with it. A burp-<n> id from scanner_task.list deletes that Dashboard task (Burp internals).",
           "properties": {
             "task_id": {
               "type": "string",
@@ -9235,7 +9777,7 @@
     },
     {
       "name": "sitemap",
-      "description": "Burp site map: query, issues, add requests or issues, annotate.\nCall one action as sitemap.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"sitemap.query\",\"url_prefix\":\"https://example.com/\",\"max_results\":20}\n- sitemap.query(url_prefix, search_pattern, search_in, note_contains, max_results, include_request, include_response, only_with_response, status_code_range, mime, exclude_noise, exclude_pattern, in_scope_only): Query the Burp Suite site map for HTTP request/response entries, with enough filtering to tell crawl progress from noise.\n- sitemap.get_issues(url_prefix, severity): Retrieve audit issues from the Burp Suite site map.\n- sitemap.add_request(request*, response, host*, port*, use_tls): Add an HTTP request (and optional response) to the Burp Suite site map.\n- sitemap.add_issue(name*, detail*, remediation, severity*, confidence*, url*, request, response): Add a custom audit issue to the Burp Suite site map.\n- sitemap.annotate(url*, notes, highlight): Set notes and/or a highlight color on the site map entry with an exact URL match.",
+      "description": "Burp site map: query, issues, add requests or issues, annotate, delete.\nCall one action as sitemap.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"sitemap.query\",\"url_prefix\":\"https://example.com/\",\"max_results\":20}\n- sitemap.query(url_prefix, search_pattern, search_in, note_contains, max_results, include_request, include_response, only_with_response, status_code_range, mime, exclude_noise, exclude_pattern, in_scope_only): Query the Burp Suite site map for HTTP request/response entries, with enough filtering to tell crawl progress from noise.\n- sitemap.get_issues(url_prefix, severity): Retrieve audit issues from the Burp Suite site map.\n- sitemap.add_request(request*, response, host*, port*, use_tls): Add an HTTP request (and optional response) to the Burp Suite site map.\n- sitemap.add_issue(name*, detail*, remediation, severity*, confidence*, url*, request, response): Add a custom audit issue to the Burp Suite site map.\n- sitemap.annotate(url*, notes, highlight): Set notes and/or a highlight color on the site map entry with an exact URL match.\n- sitemap.delete(host, prefix): Delete from Burp's site map as Target > Site map > Delete does (Burp internals): 'host' removes that host (every scheme and port) with all it holds; 'prefix'...",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -9246,7 +9788,8 @@
               "get_issues",
               "add_request",
               "add_issue",
-              "annotate"
+              "annotate",
+              "delete"
             ],
             "description": "Operation to run; see the tool description for each action's parameters."
           },
@@ -9334,7 +9877,7 @@
           },
           "host": {
             "type": "string",
-            "description": "Target hostname [actions: add_request]"
+            "description": "[add_request] Target hostname\n[delete] Host name, e.g. example.com"
           },
           "port": {
             "type": "integer",
@@ -9390,6 +9933,10 @@
               "GRAY"
             ],
             "description": "Highlight color; NONE clears it [actions: annotate]"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "URL prefix, e.g. https://example.com/admin [actions: delete]"
           }
         },
         "required": [
@@ -9677,11 +10224,94 @@
               "description": "Highlight color; NONE clears it"
             }
           }
+        },
+        "delete": {
+          "params": [
+            "host",
+            "prefix"
+          ],
+          "required": [],
+          "example": {
+            "do": "sitemap.delete"
+          },
+          "description": "Delete from Burp's site map as Target > Site map > Delete does (Burp internals): 'host' removes that host (every scheme and port) with all it holds; 'prefix' removes every entry whose URL starts with it (e.g. https://example.com/admin) with its subtree. Pass exactly one. Returns the removed URLs.",
+          "properties": {
+            "host": {
+              "type": "string",
+              "description": "Host name, e.g. example.com"
+            },
+            "prefix": {
+              "type": "string",
+              "description": "URL prefix, e.g. https://example.com/admin"
+            }
+          }
         }
       },
       "annotations": {
         "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tabs",
+      "description": "Burp's Repeater tabs: list them, read one tab's request.\nCall one action as tabs.<action> (MCP clients put the action in the \"action\" parameter); * marks a required parameter. Example: {\"do\":\"tabs.repeater_list\"}\n- tabs.repeater_list(): List Burp's Repeater tabs in tab order (Burp internals): each tab's position ('tab', from 0) and title.\n- tabs.repeater_get(tab*): Read one Repeater tab (Burp internals): its title and the request currently in its editor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "repeater_list",
+              "repeater_get"
+            ],
+            "description": "Operation to run; see the tool description for each action's parameters."
+          },
+          "tab": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tab position from tabs.repeater_list (0 = first tab) [actions: repeater_get]"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "domain": "proxy",
+      "actions": {
+        "repeater_list": {
+          "params": [],
+          "required": [],
+          "example": {
+            "do": "tabs.repeater_list"
+          },
+          "description": "List Burp's Repeater tabs in tab order (Burp internals): each tab's position ('tab', from 0) and title. Read only.",
+          "properties": {}
+        },
+        "repeater_get": {
+          "params": [
+            "tab"
+          ],
+          "required": [
+            "tab"
+          ],
+          "example": {
+            "do": "tabs.repeater_get"
+          },
+          "description": "Read one Repeater tab (Burp internals): its title and the request currently in its editor. 'tab' is the position from tabs.repeater_list.",
+          "properties": {
+            "tab": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Tab position from tabs.repeater_list (0 = first tab)"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     },
@@ -11541,6 +12171,22 @@
       "tool": "autorize",
       "action": "set_rule"
     },
+    "bambda_import": {
+      "tool": "bambda",
+      "action": "import"
+    },
+    "bambda_list": {
+      "tool": "bambda",
+      "action": "list"
+    },
+    "bambda_remove": {
+      "tool": "bambda",
+      "action": "remove"
+    },
+    "bambda_templates": {
+      "tool": "bambda",
+      "action": "templates"
+    },
     "bcheck_create": {
       "tool": "custom_check",
       "action": "bcheck_create"
@@ -11577,6 +12223,10 @@
       "tool": "burp",
       "action": "export_user_config"
     },
+    "burp_extensions": {
+      "tool": "burp",
+      "action": "extensions"
+    },
     "burp_import_project_config": {
       "tool": "burp",
       "action": "import_project_config"
@@ -11584,6 +12234,10 @@
     "burp_import_user_config": {
       "tool": "burp",
       "action": "import_user_config"
+    },
+    "burp_internals": {
+      "tool": "burp",
+      "action": "internals"
     },
     "burp_shutdown": {
       "tool": "burp",
@@ -11729,9 +12383,17 @@
       "tool": "analyze",
       "action": "http_variations"
     },
+    "http_cookie_jar_clear": {
+      "tool": "http_state",
+      "action": "cookie_jar_clear"
+    },
     "http_cookie_jar_delete": {
       "tool": "http_state",
       "action": "cookie_jar_delete"
+    },
+    "http_cookie_jar_edit": {
+      "tool": "http_state",
+      "action": "cookie_jar_edit"
     },
     "http_cookie_jar_get": {
       "tool": "http_state",
@@ -11777,6 +12439,22 @@
       "tool": "send_to_tool",
       "action": "intruder_positions"
     },
+    "issue_delete": {
+      "tool": "issue",
+      "action": "delete"
+    },
+    "issue_mark_false_positive": {
+      "tool": "issue",
+      "action": "mark_false_positive"
+    },
+    "issue_set_confidence": {
+      "tool": "issue",
+      "action": "set_confidence"
+    },
+    "issue_set_severity": {
+      "tool": "issue",
+      "action": "set_severity"
+    },
     "jwt_attack": {
       "tool": "probe",
       "action": "jwt"
@@ -11793,6 +12471,10 @@
       "tool": "organizer",
       "action": "annotate"
     },
+    "organizer_delete": {
+      "tool": "organizer",
+      "action": "delete"
+    },
     "organizer_get_items": {
       "tool": "organizer",
       "action": "get_items"
@@ -11800,6 +12482,10 @@
     "organizer_send": {
       "tool": "organizer",
       "action": "send"
+    },
+    "organizer_set_status": {
+      "tool": "organizer",
+      "action": "set_status"
     },
     "passive_intel": {
       "tool": "analyze",
@@ -11836,6 +12522,14 @@
     "project_info": {
       "tool": "burp",
       "action": "project_info"
+    },
+    "proxy_history_clear": {
+      "tool": "proxy_history_edit",
+      "action": "clear"
+    },
+    "proxy_history_delete": {
+      "tool": "proxy_history_edit",
+      "action": "delete"
     },
     "proxy_intercept_disable": {
       "tool": "proxy_intercept",
@@ -11913,6 +12607,14 @@
       "tool": "send_to_tool",
       "action": "repeater"
     },
+    "repeater_tab_get": {
+      "tool": "tabs",
+      "action": "repeater_get"
+    },
+    "repeater_tabs_list": {
+      "tool": "tabs",
+      "action": "repeater_list"
+    },
     "scancheck_create_active": {
       "tool": "custom_check",
       "action": "scancheck_create_active"
@@ -11969,6 +12671,10 @@
       "tool": "scanner_task",
       "action": "add_request"
     },
+    "scanner_task_cancel": {
+      "tool": "scanner_task",
+      "action": "cancel"
+    },
     "scanner_task_delete": {
       "tool": "scanner_task",
       "action": "delete"
@@ -11980,6 +12686,14 @@
     "scanner_task_list": {
       "tool": "scanner_task",
       "action": "list"
+    },
+    "scanner_task_pause": {
+      "tool": "scanner_task",
+      "action": "pause"
+    },
+    "scanner_task_resume": {
+      "tool": "scanner_task",
+      "action": "resume"
     },
     "scanner_task_status": {
       "tool": "scanner_task",
@@ -12052,6 +12766,10 @@
     "sitemap_annotate": {
       "tool": "sitemap",
       "action": "annotate"
+    },
+    "sitemap_delete": {
+      "tool": "sitemap",
+      "action": "delete"
     },
     "sitemap_get_issues": {
       "tool": "sitemap",

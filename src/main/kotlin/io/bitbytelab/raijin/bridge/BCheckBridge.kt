@@ -1,6 +1,9 @@
 package io.bitbytelab.raijin.bridge
 
 import burp.api.montoya.MontoyaApi
+import io.bitbytelab.raijin.bridge.internals.BCheckInternals
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
 import io.bitbytelab.raijin.core.EnumValidation
 import io.bitbytelab.raijin.safety.SafeRegex
 import io.bitbytelab.raijin.state.StateManager
@@ -62,8 +65,12 @@ internal class BCheckDryRun(
 class BCheckBridge(
     private val api: MontoyaApi,
     private val stateManager: StateManager,
+    private val internals: BurpInternals = BurpInternals(api),
 ) {
     private val deployedChecks = CopyOnWriteArrayList<DeployedBCheck>()
+
+    /** Burp's BCheck library behind Montoya's import-only BChecks. */
+    private val bchecks = BCheckInternals(api, internals)
 
     /**
      * Generate a BCheck script from high-level parameters and import it. This is the KEY method —
@@ -295,49 +302,146 @@ class BCheckBridge(
         }
     }
 
-    /** List all BChecks deployed via MCP. */
+    /**
+     * Every BCheck loaded in Burp (Raijin's and the user's) through Burp internals, with Burp's id
+     * (`burp-<n>`, valid until Burp restarts). A BCheck Raijin deployed keeps Raijin's id; it is
+     * matched by its script. Without Burp internals: the BChecks Raijin deployed, and a note why.
+     */
     fun list(): JsonObject {
+        val inBurp =
+            internals
+                .guard { bchecks.list() }
+                .getOrElse { e ->
+                    return JsonObject(
+                        trackedList() +
+                            ("notes" to
+                                JsonArray(
+                                    listOf(
+                                        JsonPrimitive(
+                                            "only BChecks deployed by Raijin are listed: ${e.message}",
+                                        ),
+                                    ),
+                                )),
+                    )
+                }
         return buildJsonObject {
-            put("count", deployedChecks.size)
-            put(
-                "checks",
-                buildJsonArray {
-                    deployedChecks.forEach { check ->
-                        add(
-                            buildJsonObject {
-                                put("id", check.id)
-                                put("name", check.name)
-                                put("type", check.type)
-                                put("deployed_at", check.deployedAt)
-                                put("script_preview", check.script.take(200))
-                            },
-                        )
+            put("count", inBurp.size)
+            putJsonArray("checks") {
+                inBurp.forEach { b ->
+                    val tracked = deployedChecks.firstOrNull {
+                        BCheckInternals.sameScript(it.script, b.script)
                     }
-                },
-            )
+                    addJsonObject {
+                        put("id", tracked?.id ?: "burp-${b.id}")
+                        put("burp_id", "${b.id}")
+                        put("name", b.name)
+                        put("file", b.file?.toString())
+                        put("loaded", b.loaded)
+                        put("deployed_by_raijin", tracked != null)
+                        tracked?.let {
+                            put("type", it.type)
+                            put("deployed_at", it.deployedAt)
+                        }
+                        put("script_preview", b.script.take(200))
+                    }
+                }
+            }
         }
     }
 
+    /** The BChecks Raijin deployed, as Raijin tracks them. */
+    private fun trackedList(): JsonObject = buildJsonObject {
+        put("count", deployedChecks.size)
+        put(
+            "checks",
+            buildJsonArray {
+                deployedChecks.forEach { check ->
+                    add(
+                        buildJsonObject {
+                            put("id", check.id)
+                            put("name", check.name)
+                            put("type", check.type)
+                            put("deployed_at", check.deployedAt)
+                            put("script_preview", check.script.take(200))
+                        },
+                    )
+                }
+            },
+        )
+    }
+
     /**
-     * Remove a deployed BCheck by ID. Note: The Montoya API may not support removing individual
-     * BChecks. We track removal in our state but Burp may need manual removal.
+     * Deletes a BCheck from Burp (and its `.bcheck` file) by Raijin id or `burp-<n>` from [list],
+     * and stops tracking it. Without Burp internals only Raijin's tracking forgets it.
      */
     fun remove(id: String): JsonObject {
-        val check =
-            deployedChecks.find { it.id == id }
-                ?: return buildJsonObject { put("error", "BCheck not found: $id") }
-
-        deployedChecks.removeIf { it.id == id }
-
-        return buildJsonObject {
-            put("id", id)
-            put("name", check.name)
-            // Montoya cannot unload a BCheck: only the MCP list forgets it, and it keeps running.
-            put("still_active_in_burp", true)
-            putJsonArray("notes") {
-                add(
-                    "delete it in Extensions > Custom scan checks ('${check.name}'); until then it runs on every scan",
-                )
+        val tracked = deployedChecks.find { it.id == id }
+        val burpId = id.takeIf { it.startsWith("burp-") }?.removePrefix("burp-")?.toIntOrNull()
+        if (tracked == null && burpId == null) {
+            return buildJsonObject {
+                put("error", "BCheck not found: $id")
+                put("code", "not_found")
+            }
+        }
+        val inBurp =
+            try {
+                bchecks.list()
+            } catch (e: InternalsUnavailable) {
+                if (tracked == null) return internals.errorJson(e)
+                deployedChecks.removeIf { it.id == id }
+                return buildJsonObject {
+                    put("id", id)
+                    put("name", tracked.name)
+                    put("removed_from_burp", false)
+                    putJsonArray("notes") {
+                        add(
+                            "Burp internals are unavailable (${e.message}): only Raijin stopped tracking it",
+                        )
+                        add(
+                            "delete it in Extensions > Custom scan checks ('${tracked.name}'); until then it runs on every scan",
+                        )
+                    }
+                }
+            }
+        val entry =
+            if (tracked != null)
+                inBurp.firstOrNull { BCheckInternals.sameScript(it.script, tracked.script) }
+            else inBurp.firstOrNull { it.id == burpId }
+        if (entry == null) {
+            if (tracked == null) {
+                return buildJsonObject {
+                    put(
+                        "error",
+                        "BCheck not found in Burp: $id (Burp's ids change when Burp restarts; see custom_check.bcheck_list)",
+                    )
+                    put("code", "not_found")
+                }
+            }
+            deployedChecks.removeIf { it.id == id }
+            return buildJsonObject {
+                put("id", id)
+                put("name", tracked.name)
+                put("removed_from_burp", false)
+                putJsonArray("notes") { add("Burp had no such BCheck") }
+            }
+        }
+        return try {
+            bchecks.delete(entry)
+            deployedChecks.removeIf {
+                it.id == id || BCheckInternals.sameScript(it.script, entry.script)
+            }
+            buildJsonObject {
+                put("id", id)
+                put("name", entry.name)
+                put("removed_from_burp", true)
+                put("file", entry.file?.toString())
+            }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Failed to delete BCheck '${entry.name}' from Burp: $e")
+                put("code", "tool_failed")
             }
         }
     }

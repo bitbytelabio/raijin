@@ -21,9 +21,17 @@
 - **Breaking:** the listeners no longer serve MCP. Streamable HTTP at `/mcp` and legacy SSE at `/` are gone; the JSON tool API at `/api/v1` is the only contract between the `raijin` CLI and the extension, and the MCP SDK `Server` stays only as the in-process tool registry behind it. Agents connect to `raijin mcp` (`raijin init` registers it; for a Burp started by hand, `raijin mcp --remote http://127.0.0.1:9876`). The Server tab and the dashboard show the tool API URLs and a `[remote]` section for `raijin.toml` instead of MCP client configs; `burp_info` reports `api_port_primary`/`api_port_secondary`. `configs/` keeps only the Caddyfile.
 - `scanner_task.status` reports `state` (`running`/`ended`), `ended_by` (`status`: Burp's status message; `idle`: no counter moved for 2 minutes between two reads) and `idle_ms`.
 - `scanner_task.status` and `scanner_task.list` no longer make up values: `status` is null when Burp gives none (a crawl), not `running`, and a crawl's `request_count` is left out while Montoya reports 0.
-- On Burp 2026.11.3 a crawl ends as soon as Burp finishes it (`ended_by` `task_state`, read from Burp's task object), not 2 minutes later. The names are pinned to that build; on other builds crawls end `idle` as before (`docs/dev/burp-internals.md`).
+- On Burp 2026.11.3 a crawl ends as soon as Burp finishes it (`ended_by` `task_state`, read from Burp's task object), not 2 minutes later. On builds without a name map crawls end `idle` as before (`docs/dev/burp-internals.md`).
 - `custom_check.bcheck_import` and `scanner.import_bcheck` declare `validate`, which the CLI gateway reads.
 - `proxy_history` takes `listener_port` and reports each item's `listener_port`, so the traffic of browser profiles that each use their own proxy listener can be told apart.
+- Burp internals: what Montoya leaves out is done through Burp's own objects, with names from a per-build map (`src/main/resources/burp-internals/`, Burp 2026.11.3 shipped). On a build without a map these actions return `not_supported` naming the running and supported builds; `burp.internals` shows the build, its map and each anchor. `./gradlew burpInternalsScan` finds every name in a new `burpsuite.jar` and diffs it against the previous map (`docs/dev/burp-internals.md`).
+  - `http_state.cookie_jar_delete` removes the cookie (`method: removed`; it expires it, `method: expired`, on a build without a map); new `cookie_jar_edit` (name, value, domain, path, expiration, `secure`, `http_only`) and `cookie_jar_clear` (all, or one domain); `cookie_jar_get` reports `secure` and `http_only`.
+  - `custom_check.bcheck_list` lists every BCheck in Burp (`burp-<n>` ids), and `bcheck_remove` deletes it from Burp and its `.bcheck` file (`removed_from_burp`).
+  - **Breaking:** `bambda_import` and `bambda_templates` become the `bambda` tool (`import`, `templates`, new `list` and `remove`).
+  - New `proxy_history_edit` (`delete` by id, `clear`).
+  - `scanner_task.list` also lists the Dashboard tasks Raijin did not start (`burp-<n>`, with type, name and state) and gives a crawl's `burp_task_id`; new `pause`, `resume`, `cancel`; `status` and `delete` take `burp-<n>`.
+  - Issue lists report each issue's `serial`; new `issue` tool: `delete`, `set_severity`, `set_confidence`, `mark_false_positive`.
+  - New `sitemap.delete` (a host, or a URL prefix with its subtree), `organizer.set_status`, `organizer.delete`, `burp.extensions`, and `tabs` (`repeater_list`, `repeater_get`: Repeater tabs and the request in each). `organizer.get_items` reports each item's `status`.
 
 ## 3.1.0
 

@@ -10,6 +10,9 @@ import burp.api.montoya.http.message.HttpRequestResponse
 import burp.api.montoya.http.message.requests.HttpRequest
 import burp.api.montoya.http.message.responses.HttpResponse
 import burp.api.montoya.http.message.responses.analysis.ResponseVariationsAnalyzer
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.CookieJarInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
 import io.bitbytelab.raijin.events.EventBus
 import io.bitbytelab.raijin.safety.RequestHygiene
 import io.bitbytelab.raijin.safety.SafeRegex
@@ -31,10 +34,14 @@ class HttpBridge(
     private val api: MontoyaApi,
     private val eventBus: EventBus,
     private val stateManager: StateManager,
+    private val internals: BurpInternals = BurpInternals(api),
 ) {
 
     /** Shared, centralized scope gate used by EVERY outbound path in this bridge. */
     private val scopeGate = ScopeGate(api)
+
+    /** Burp's cookie jar behind Montoya's, for delete, edit, clear and the cookie flags. */
+    private val jar = CookieJarInternals(api, internals)
 
     private val timeouts = HttpTimeouts()
 
@@ -484,7 +491,8 @@ class HttpBridge(
     // ---------------------------------------------------------------
 
     /**
-     * Returns cookies from the Burp cookie jar, optionally filtered by domain.
+     * Returns cookies from the Burp cookie jar, optionally filtered by domain. With Burp internals,
+     * each cookie also says `secure` and `http_only`.
      *
      * @param domain Optional domain filter (case-insensitive substring match).
      * @return JSON object with cookies array.
@@ -498,6 +506,13 @@ class HttpBridge(
                 } else {
                     allCookies
                 }
+            val flags =
+                internals
+                    .guard { jar.entries() }
+                    .getOrNull()
+                    ?.associateBy {
+                        Triple(it.name, it.domain.lowercase(), it.path)
+                    }
 
             buildJsonObject {
                 put("total", filtered.size)
@@ -515,6 +530,18 @@ class HttpBridge(
                                     if (exp.isPresent) {
                                         put("expiration", exp.get().toString())
                                     }
+                                    flags
+                                        ?.get(
+                                            Triple(
+                                                cookie.name(),
+                                                cookie.domain().lowercase(),
+                                                cookie.path(),
+                                            ),
+                                        )
+                                        ?.let {
+                                            put("secure", it.secure)
+                                            put("http_only", it.httpOnly)
+                                        }
                                 },
                             )
                         }
@@ -597,14 +624,164 @@ class HttpBridge(
     }
 
     /**
-     * Deletes a cookie from Burp's cookie jar. Montoya's `CookieJar` has no delete method — only
-     * `setCookie(name, value, path, domain, expiration)` — so this sets an empty value with an
-     * expiration a year in the past, the standard cookie-expiry idiom. Whether Burp's jar actually
-     * drops the entry (vs. retaining an expired record) is not documented; this re-reads the jar
-     * afterward and reports `deleted` from what it actually finds rather than assuming the idiom
-     * worked.
+     * Deletes a cookie from Burp's cookie jar: removes every entry named [name] for [domain] and
+     * [path] through Burp internals (`method: removed`). On a Burp build without a name map it
+     * falls back to [expireCookie] (`method: expired`).
      */
     fun deleteCookie(name: String, domain: String, path: String): JsonObject {
+        val removed =
+            try {
+                jar.remove(jar.find(name, domain, path))
+            } catch (e: InternalsUnavailable) {
+                return JsonObject(
+                    expireCookie(name, domain, path) + ("method" to JsonPrimitive("expired")),
+                )
+            } catch (e: Exception) {
+                return cookieError("Failed to delete cookie: $e", "tool_failed")
+            }
+        if (removed == 0) {
+            return cookieError(
+                "http_state.cookie_jar_delete: no cookie '$name' for $domain$path in the jar",
+                "not_found",
+            )
+        }
+        return buildJsonObject {
+            put("name", name)
+            put("domain", domain)
+            put("path", path)
+            put("deleted", true)
+            put("removed", removed)
+            put("method", "removed")
+        }
+    }
+
+    /**
+     * Edits one cookie: removes it and sets it again through Montoya with the new name, value,
+     * domain, path and expiry (any not given keep their value), then sets `secure` and `http_only`
+     * on Burp's entry. [expiration] is ISO-8601 or `session` (no expiry).
+     */
+    fun editCookie(
+        name: String,
+        domain: String,
+        path: String,
+        newName: String?,
+        newValue: String?,
+        newDomain: String?,
+        newPath: String?,
+        expiration: String?,
+        secure: Boolean?,
+        httpOnly: Boolean?,
+    ): JsonObject {
+        val expiry: ZonedDateTime? =
+            when (expiration) {
+                null,
+                "session" -> null
+                else ->
+                    try {
+                        ZonedDateTime.parse(expiration)
+                    } catch (_: Exception) {
+                        return cookieError(
+                            "Invalid 'expiration' '$expiration': use an ISO-8601 date-time with offset (2027-01-01T00:00:00Z) or 'session'",
+                            "invalid_arguments",
+                        )
+                    }
+            }
+        if (expiry != null && !expiry.isAfter(ZonedDateTime.now())) {
+            return cookieError(
+                "'expiration' $expiration is not in the future: Burp would drop the edited cookie; use cookie_jar_delete to remove it",
+                "invalid_arguments",
+            )
+        }
+        if (newName != null && newName.isEmpty()) {
+            return cookieError("'new_name' is empty", "invalid_arguments")
+        }
+        return try {
+            val matches = jar.find(name, domain, path)
+            val old =
+                when (matches.size) {
+                    0 ->
+                        return cookieError(
+                            "http_state.cookie_jar_edit: no cookie '$name' for $domain$path in the jar",
+                            "not_found",
+                        )
+                    1 -> matches[0]
+                    else ->
+                        return cookieError(
+                            "http_state.cookie_jar_edit: several cookies match '$name' for $domain$path; pass path",
+                            "invalid_arguments",
+                        )
+                }
+            val oldExpiry = old.expiry?.toInstant()?.atZone(java.time.ZoneOffset.UTC)
+            val n = newName ?: old.name
+            val d = newDomain ?: old.domain
+            val p = newPath ?: old.path ?: "/"
+            val exp = if (expiration != null) expiry else oldExpiry
+            jar.remove(listOf(old))
+            // Montoya order: name, value, path, domain, expiration. Adding through Montoya also
+            // tells an open Cookie jar viewer.
+            val added = runCatching {
+                api.http().cookieJar().setCookie(n, newValue ?: old.value ?: "", p, d, exp)
+                jar.find(n, d, p).firstOrNull()
+            }
+                .getOrNull()
+            if (added == null) {
+                // Put the cookie back as it was before reporting the failure.
+                api.http()
+                    .cookieJar()
+                    .setCookie(old.name, old.value ?: "", old.path ?: "/", old.domain, oldExpiry)
+                jar.find(old.name, old.domain, old.path ?: "/").firstOrNull()?.let {
+                    jar.setFlags(it, old.secure, old.httpOnly)
+                }
+                return cookieError(
+                    "http_state.cookie_jar_edit: Burp did not keep the edited cookie; the original is back",
+                    "tool_failed",
+                )
+            }
+            jar.setFlags(added, secure ?: old.secure, httpOnly ?: old.httpOnly)
+            cookieJson(jar.find(n, d, p).first())
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            cookieError("Failed to edit cookie: $e", "tool_failed")
+        }
+    }
+
+    /** Empties Burp's cookie jar, or removes the cookies of [domain] only. */
+    fun clearCookies(domain: String?): JsonObject =
+        try {
+            val removed = jar.clear(domain)
+            buildJsonObject {
+                put("removed", removed)
+                put("domain", domain)
+            }
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            cookieError("Failed to clear the cookie jar: $e", "tool_failed")
+        }
+
+    private fun cookieJson(e: CookieJarInternals.Entry): JsonObject = buildJsonObject {
+        put("name", e.name)
+        put("value", e.value)
+        put("domain", e.domain)
+        put("path", e.path)
+        e.expiry?.let {
+            put("expiration", it.toInstant().atZone(java.time.ZoneOffset.UTC).toString())
+        }
+        put("secure", e.secure)
+        put("http_only", e.httpOnly)
+    }
+
+    private fun cookieError(message: String, code: String): JsonObject = buildJsonObject {
+        put("error", message)
+        put("code", code)
+    }
+
+    /**
+     * Expires a cookie through Montoya, which has no delete: sets an empty value with an expiration
+     * a year in the past, then re-reads the jar and reports `deleted` from what it finds.
+     */
+    private fun expireCookie(name: String, domain: String, path: String): JsonObject {
         return try {
             val past = ZonedDateTime.now().minusYears(1)
             // Same (path, domain) argument order as setCookie above — see its comment.

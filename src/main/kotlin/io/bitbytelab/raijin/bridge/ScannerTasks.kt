@@ -10,6 +10,9 @@ import burp.api.montoya.scanner.Crawl
 import burp.api.montoya.scanner.CrawlConfiguration
 import burp.api.montoya.scanner.audit.Audit
 import burp.api.montoya.sitemap.SiteMapFilter
+import io.bitbytelab.raijin.bridge.internals.BurpInternals
+import io.bitbytelab.raijin.bridge.internals.DashboardInternals
+import io.bitbytelab.raijin.bridge.internals.InternalsUnavailable
 import io.bitbytelab.raijin.core.EnumValidation
 import io.bitbytelab.raijin.safety.SafeRegex
 import io.bitbytelab.raijin.safety.ScopeGate
@@ -32,6 +35,7 @@ internal class ScannerTasks(
     private val api: MontoyaApi,
     private val stateManager: StateManager,
     private val issues: ScannerIssues,
+    private val internals: BurpInternals,
 ) {
     private val authRules =
         AuditAuthRules(
@@ -67,14 +71,8 @@ internal class ScannerTasks(
     /** Task id -> how long its counters have stood still, for `state` in [getTaskStatus]. */
     private val progress = ConcurrentHashMap<String, ScanProgress>()
 
-    /** Burp's build number, for [BurpInternals]; null when Burp does not say. */
-    private val burpBuild: Long? by lazy {
-        try {
-            api.burpSuite().version().buildNumber()
-        } catch (_: Throwable) {
-            null
-        }
-    }
+    /** Burp's Dashboard tasks: every task, and pause, resume, cancel and delete. */
+    private val dashboard = DashboardInternals(api, internals)
 
     /**
      * Starts a crawl task against the given URLs.
@@ -430,6 +428,11 @@ internal class ScannerTasks(
      * @return JSON object with status, request count, and error count.
      */
     fun getTaskStatus(taskId: String): JsonObject {
+        burpTaskId(taskId)?.let { n ->
+            return dashboardCall {
+                dashboard.task(n)?.json() ?: notFound(taskId)
+            }
+        }
         val scanTask =
             stateManager.scanTasks[taskId]
                 ?: return buildJsonObject { put("error", "Task not found: $taskId") }
@@ -471,7 +474,7 @@ internal class ScannerTasks(
                         sitemapNew,
                     ),
                 )
-        val crawlEnded = if (task is Crawl) BurpInternals.crawlEnded(task, burpBuild) else null
+        val crawlEnded = if (task is Crawl) internals.crawlEnded(task) else null
         val endedBy = ScanProgress.endedBy(statusMsg, idleMs, crawlEnded)
 
         return buildJsonObject {
@@ -520,12 +523,14 @@ internal class ScannerTasks(
         }
 
     /**
-     * Lists all scan tasks, optionally filtered by status substring.
+     * Lists Raijin's scan tasks (a crawl with its Dashboard id, `burp_task_id`), then every other
+     * Dashboard task (`burp-<n>`, Burp internals), optionally filtered by status substring: the
+     * status message of Raijin's tasks, the `state` of the others.
      *
      * @param status Optional status filter (case-insensitive substring match).
-     * @return JSON array of task status objects.
+     * @return `task_count`, `tasks`, and `notes` when Burp's other tasks cannot be listed.
      */
-    fun listTasks(status: String?): JsonArray {
+    fun listTasks(status: String?): JsonObject {
         // Pre-extract all task data outside the JSON builder to ensure
         // exceptions from unimplemented Montoya methods are caught cleanly.
         data class TaskEntry(
@@ -534,6 +539,7 @@ internal class ScannerTasks(
             val statusMsg: String?,
             val reqCount: Int?,
             val createdAt: String,
+            val burpTaskId: Int?,
         )
 
         authRules.sweep()
@@ -542,10 +548,16 @@ internal class ScannerTasks(
                 val msg = safeStatusMessage(scanTask.taskObject)
                 val cnt =
                     reportedRequests(scanTask.taskObject, safeRequestCount(scanTask.taskObject))
-                TaskEntry(scanTask.taskId, scanTask.type, msg, cnt, scanTask.createdAt)
+                val burpId =
+                    (scanTask.taskObject as? Crawl)?.let { c ->
+                        internals.guard { dashboard.crawlTaskId(c) }.getOrNull()
+                    }
+                TaskEntry(scanTask.taskId, scanTask.type, msg, cnt, scanTask.createdAt, burpId)
             }
+        val others = internals.guard { dashboard.tasks() }
+        val known = entries.mapNotNull { it.burpTaskId }.toSet()
 
-        return buildJsonArray {
+        val tasks = buildJsonArray {
             entries
                 .filter {
                     status == null || it.statusMsg?.contains(status, ignoreCase = true) == true
@@ -556,12 +568,116 @@ internal class ScannerTasks(
                             put("task_id", entry.id)
                             put("type", entry.type)
                             put("status", entry.statusMsg)
+                            entry.burpTaskId?.let { put("burp_task_id", it) }
                             entry.reqCount?.let { put("request_count", it) }
                             put("created_at", entry.createdAt)
                         },
                     )
                 }
+            others
+                .getOrNull()
+                .orEmpty()
+                .filter { it.id !in known }
+                .filter { status == null || it.state.contains(status, ignoreCase = true) }
+                .forEach { add(it.json()) }
         }
+        return buildJsonObject {
+            put("task_count", tasks.size)
+            put("tasks", tasks)
+            others.exceptionOrNull()?.let { e ->
+                putJsonArray("notes") {
+                    add("Dashboard tasks not started by Raijin are not listed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /** Pauses a task: a Raijin crawl or a Dashboard task `burp-<n>` (Burp internals). */
+    fun pauseTask(taskId: String): JsonObject =
+        dashboardAction(taskId) { t ->
+            when {
+                t.ended -> invalid("task $taskId has ended")
+                t.paused -> null
+                else -> {
+                    dashboard.pause(t)
+                    null
+                }
+            }
+        }
+
+    /** Resumes a paused task: a Raijin crawl or a Dashboard task `burp-<n>` (Burp internals). */
+    fun resumeTask(taskId: String): JsonObject =
+        dashboardAction(taskId) { t ->
+            if (t.paused) dashboard.resume(t)
+            null
+        }
+
+    /** Cancels a task: a Raijin crawl or a Dashboard task `burp-<n>` (Burp internals). */
+    fun cancelTask(taskId: String): JsonObject =
+        dashboardAction(taskId) { t ->
+            if (!t.ended) dashboard.cancel(t)
+            null
+        }
+
+    /**
+     * Resolves [taskId] to its Dashboard task, runs [action] on it (an error result or null) and
+     * returns the task as it is afterwards.
+     */
+    private fun dashboardAction(
+        taskId: String,
+        action: (DashboardInternals.Task) -> JsonObject?,
+    ): JsonObject {
+        val n =
+            burpTaskId(taskId)
+                ?: run {
+                    val scanTask = stateManager.scanTasks[taskId] ?: return notFound(taskId)
+                    val crawl =
+                        scanTask.taskObject as? Crawl
+                            ?: return invalid(
+                                "Burp gives Raijin no handle on an audit's Dashboard task; use its burp-<n> id from list",
+                            )
+                    try {
+                        dashboard.crawlTaskId(crawl) ?: return notFound(taskId)
+                    } catch (e: InternalsUnavailable) {
+                        return internals.errorJson(e)
+                    }
+                }
+        return dashboardCall {
+            val t = dashboard.task(n) ?: return@dashboardCall notFound(taskId)
+            action(t)
+                ?: (dashboard.task(n)?.json() ?: notFound(taskId)).let { after ->
+                    if (burpTaskId(taskId) == null)
+                        JsonObject(after + ("task_id" to JsonPrimitive(taskId)))
+                    else after
+                }
+        }
+    }
+
+    /** Runs [block], turning a Burp internals failure into its error result. */
+    private fun dashboardCall(block: () -> JsonObject): JsonObject =
+        try {
+            block()
+        } catch (e: InternalsUnavailable) {
+            internals.errorJson(e)
+        } catch (e: Exception) {
+            buildJsonObject {
+                put("error", "Burp's Dashboard refused the call: $e")
+                put("code", "tool_failed")
+            }
+        }
+
+    /** `n` of a `burp-<n>` task id, else null. */
+    private fun burpTaskId(taskId: String): Int? =
+        taskId.takeIf { it.startsWith("burp-") }?.removePrefix("burp-")?.toIntOrNull()
+
+    private fun notFound(taskId: String): JsonObject = buildJsonObject {
+        put("error", "Task not found: $taskId")
+        put("code", "not_found")
+    }
+
+    private fun invalid(message: String): JsonObject = buildJsonObject {
+        put("error", message)
+        put("code", "invalid_arguments")
     }
 
     /**
@@ -608,6 +724,26 @@ internal class ScannerTasks(
      * @return JSON object confirming deletion or reporting an error.
      */
     fun deleteTask(taskId: String): JsonObject {
+        burpTaskId(taskId)?.let { n ->
+            // A Raijin crawl's own id cleans up Raijin's record of it too.
+            stateManager.scanTasks.values
+                .firstOrNull { t ->
+                    (t.taskObject as? Crawl)?.let { c ->
+                        internals.guard { dashboard.crawlTaskId(c) }.getOrNull()
+                    } == n
+                }
+                ?.let {
+                    return JsonObject(deleteTask(it.taskId) + ("task_id" to JsonPrimitive(taskId)))
+                }
+            return dashboardCall {
+                if (dashboard.task(n) == null) return@dashboardCall notFound(taskId)
+                dashboard.delete(n)
+                buildJsonObject {
+                    put("task_id", taskId)
+                    put("deleted", true)
+                }
+            }
+        }
         val scanTask =
             stateManager.scanTasks[taskId]
                 ?: return buildJsonObject { put("error", "Task not found: $taskId") }

@@ -366,7 +366,7 @@ const LOCAL_TOOLS: &[LocalTool] = &[
     LocalTool {
         name: "data_import",
         domain: DATA,
-        description: "Import a BCheck (custom_check.bcheck_import) or Bambda (bambda_import) into the running Burp by id.",
+        description: "Import a BCheck (custom_check.bcheck_import) or Bambda (bambda.import) into the running Burp by id.",
         schema: schema_of::<data::tools::ImportArgs>,
         example: r#"{"do":"data_import","id":"bchecks:examples/blind-ssrf"}"#,
         read_only: false,
@@ -3617,7 +3617,7 @@ impl Core {
                 if args.validate.is_some() {
                     notes.push("ignored 'validate': only BChecks are checked".to_owned());
                 }
-                "bambda_import"
+                "bambda.import"
             }
             data::Kind::Payload => {
                 return Err(ToolError::new(
@@ -3655,9 +3655,9 @@ impl Core {
         if result.is_error != Some(true) {
             notes.push(format!("imported {}", entry.id));
             notes.push(if entry.kind == data::Kind::Bcheck {
-                "remove it with custom_check.bcheck_remove, then delete it in Extensions > Custom scan checks".to_owned()
+                "remove it with custom_check.bcheck_remove and the result's `id`".to_owned()
             } else {
-                "no MCP action removes a Bambda; delete it in Burp's Bambda library".to_owned()
+                "remove it with bambda.remove and the result's `id`".to_owned()
             });
         }
         Ok((result, notes))
@@ -5714,14 +5714,19 @@ mod weak_model {
         assert_eq!(first("intercept_on"), "proxy_intercept.enable");
         assert!(first("fuzz_xss").contains("fuzz"), "{}", first("fuzz_xss"));
         // A remove verb suggests only the removal of what the other words name.
-        for name in ["clear_history", "delete_all", "remove_all"] {
+        for (name, named) in [
+            ("clear_history", Some("history")),
+            ("delete_all", None),
+            ("remove_all", None),
+        ] {
             let e = unknown_tool_error(&catalog, name, &JsonObject::new());
             assert!(
-                e.did_you_mean
-                    .iter()
-                    .all(|h| !["remove", "clear", "delete", "drop"]
+                e.did_you_mean.iter().all(|h| {
+                    !["remove", "clear", "delete", "drop"]
                         .iter()
-                        .any(|v| h.contains(v))),
+                        .any(|v| h.contains(v))
+                        || named.is_some_and(|n| h.contains(n))
+                }),
                 "{name}: {:?}",
                 e.did_you_mean
             );

@@ -69,7 +69,7 @@ internal object ToolNames {
 
     private val DESTRUCTIVE_ACTION =
         Regex(
-            "(^|_)(delete|remove|clear|shutdown|stop|kill|reset|drop|purge|import|unregister)(_|$)",
+            "(^|_)(delete|remove|clear|shutdown|stop|kill|reset|drop|purge|import|unregister|cancel)(_|$)",
         )
 
     private val groups = ToolConsolidation.GROUPS.associateBy { it.tool }
